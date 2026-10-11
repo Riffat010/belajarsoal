@@ -1,0 +1,10 @@
+{
+  "name": "BelajarSoal",
+  "description": "An AI-powered learning application. It offers a simulated IELTS Academic Writing test and a flexible 'Freestyle' mode where users can upload their own syllabus to generate custom quizzes with configurable timers.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

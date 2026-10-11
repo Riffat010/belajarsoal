@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>BelajarSoal</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Lora:wght@400;700&family=Noto+Naskh+Arabic:wght@400;700&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.desmos.com/api/v1.9/calculator.js?apiKey=77564fe1702843fe98c35ad4b4bdaf78"></script>
+    <style>
+      @font-face {
+        font-family: 'LPMQ Isep Misbah';
+        src: url('/assets/fonts/LPMQIsepMisbah.ttf') format('truetype');
+        font-display: swap;
+        unicode-range: U+0600-060A, U+060C-061C, U+061E-061F, U+0621-063A, U+0640-0657, U+065D-065F, U+0660-066D, U+0670, U+0674-0678, U+0686, U+06A0, U+06A4, U+06AE, U+06BE, U+06C1-06C3, U+06D2-06ED, U+06F0-06F9, U+08D6, U+08D9, U+08F1, U+FB6B-FB6D;
+      }
+      body {
+        font-family: 'Lora', serif;
+        color: #000000;
+        overscroll-behavior-y: none; /* Prevent pull-to-refresh logic on mobile */
+      }
+      .dark body {
+        background-color: #0f172a; /* slate-900 */
+        color: #e2e8f0; /* slate-200 */
+      }
+      /* Added for scroll lock */
+      body.overflow-hidden {
+        overflow: hidden;
+      }
+      .font-sans {
+        font-family: 'Inter', sans-serif;
+      }
+       #splash-screen {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        background-color: #f8fafc; /* slate-50 */
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        transition: opacity 0.5s ease-out, visibility 0.5s ease-out;
+      }
+      .dark #splash-screen {
+        background-color: #0f172a; /* slate-900 */
+      }
+      #splash-screen.hidden {
+        opacity: 0;
+        visibility: hidden;
+      }
+      #splash-screen img {
+        width: 150px;
+        height: 150px;
+        animation: fade-in 1s ease-out;
+      }
+      #splash-screen h1 {
+        font-family: 'Lora', serif;
+        font-weight: 700;
+        font-size: 2.5rem;
+        margin-top: 1rem;
+        color: #000000;
+        animation: fade-in 1.2s ease-out;
+      }
+      .dark #splash-screen h1 {
+        color: #ffffff;
+      }
+      .pro-svg {
+        width: 100%;
+        height: auto;
+      }
+      @keyframes fade-in {
+        from { opacity: 0; }
+        to { opacity: 1; }
+      }
+      .animate-fade-in {
+        animation: fade-in 0.5s ease-out forwards;
+      }
+      .diagram-container svg {
+        width: 100%;
+        height: auto;
+        max-height: 300px;
+        margin: 0 auto;
+        display: block;
+      }
+      .modal-svg-container {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        height: 100%;
+      }
+      .modal-svg-container svg {
+        max-height: 80vh;
+        max-width: 90vw;
+        width: auto;
+        height: auto;
+      }
+      .zoom-container {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        cursor: grab;
+      }
+      .zoom-container:active {
+        cursor: grabbing;
+      }
+      .zoom-content {
+        transition: transform 0.1s ease-out;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .no-copy {
+        -webkit-user-select: none; /* Safari */
+        -moz-user-select: none; /* Firefox */
+        -ms-user-select: none; /* IE10+/Edge */
+        user-select: none; /* Standard */
+      }
+      .arabic-text {
+        direction: rtl;
+        text-align: right;
+        font-family: 'LPMQ Isep Misbah', 'Amiri', 'Noto Naskh Arabic', serif;
+        font-size: 1.6rem; /* Enhanced size: 25.6px */
+        line-height: 2.6rem; /* Enhanced spacing */
+      }
+      .arabic-text.flex { /* Targets the choice labels */
+        flex-direction: row-reverse;
+      }
+      .arabic-text .ml-3 { /* Reverses margin for RTL */
+        margin-left: 0;
+        margin-right: 0.75rem;
+      }
+      .explanation-content ol {
+        padding-left: 1.5rem; /* Add indentation for the list */
+        margin-top: 0.5rem;
+      }
+      .explanation-content li {
+        margin-bottom: 0.75rem; /* Add space between list items */
+        padding-left: 0.5rem;
+      }
+      .explanation-content li p {
+        display: inline; /* Keep paragraph text inline */
+      }
+      /* MathJax Custom Global Layout Styling to Prevent Broken Word Wrapping */
+      mjx-container {
+        display: inline-block !important;
+        margin: 0 0.15em !important;
+        vertical-align: middle;
+        line-height: inherit;
+        white-space: nowrap;
+      }
+      mjx-container[display="true"], mjx-container[type="display"] {
+        display: block !important;
+        text-align: center;
+        margin: 1rem auto !important;
+        overflow-x: auto;
+        overflow-y: hidden;
+        max-width: 100%;
+        white-space: normal;
+      }
+      .explanation-content .mjx-container {
+        display: block; /* Make LaTeX block-level for new line */
+        margin-top: 0.5rem;
+        margin-bottom: 0.5rem;
+        overflow-x: auto; /* Add horizontal scroll for long formulas */
+        padding-bottom: 0.5rem; /* Add some space for the scrollbar */
+        -webkit-overflow-scrolling: touch; /* Smooth scrolling on iOS */
+      }
+      /* New 3D Pushable Button Styles */
+      .pushable {
+        position: relative;
+        border: none;
+        background: transparent;
+        padding: 0;
+        cursor: pointer;
+        outline-offset: 4px;
+        transition: filter 250ms;
+        -webkit-tap-highlight-color: rgba(0,0,0,0);
+      }
+      .shadow {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        border-radius: 12px;
+        background: hsl(0deg 0% 0% / 0.25);
+        will-change: transform;
+        transform: translateY(2px);
+        transition: transform 600ms cubic-bezier(0.3, 0.7, 0.4, 1);
+      }
+      .edge {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        border-radius: 12px;
+        background: linear-gradient( to left, hsl(210, 10%, 30%) 0%, hsl(210, 10%, 50%) 8%, hsl(210, 10%, 50%) 92%, hsl(210, 10%, 30%) 100% );
+      }
+      .front {
+        display: block;
+        position: relative;
+        padding: 12px 42px;
+        border-radius: 12px;
+        font-size: 1.25rem;
+        color: #1f2937; /* Gray 800 */
+        background: hsl(210, 16%, 75%);
+        will-change: transform;
+        transform: translateY(-4px);
+        transition: transform 600ms cubic-bezier(0.3, 0.7, 0.4, 1);
+        font-weight: bold;
+        font-family: 'Inter', sans-serif;
+      }
+      .dark .edge {
+        background: linear-gradient( to left, hsl(220, 10%, 15%) 0%, hsl(220, 10%, 25%) 8%, hsl(220, 10%, 25%) 92%, hsl(220, 10%, 15%) 100% );
+      }
+      .dark .front {
+        color: #e2e8f0; /* slate-200 */
+        background: hsl(220, 10%, 35%);
+      }
+      .pushable:hover {
+        filter: brightness(110%);
+      }
+      .pushable:hover .front {
+        transform: translateY(-6px);
+        transition: transform 250ms cubic-bezier(0.3, 0.7, 0.4, 1.5);
+      }
+      .pushable:active .front {
+        transform: translateY(-2px);
+        transition: transform 34ms;
+      }
+      .pushable:hover .shadow {
+        transform: translateY(4px);
+        transition: transform 250ms cubic-bezier(0.3, 0.7, 0.4, 1.5);
+      }
+      .pushable:active .shadow {
+        transform: translateY(1px);
+        transition: transform 34ms;
+      }
+      .pushable:focus:not(:focus-visible) {
+        outline: none;
+      }
+    </style>
+<script>
+    // On page load or when changing themes, best to add inline in `head` to avoid FOUC
+    if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.classList.add('dark')
+    } else {
+        document.documentElement.classList.remove('dark')
+    }
+</script>
+<!-- 1. Konfigurasi MathJax (CDN) -->
+<script>
+  window.MathJax = {
+    tex: {
+      inlineMath: [['$', '$'], ['\\(', '\\)']],
+      displayMath: [['$$', '$$'], ['\\[', '\\]']],
+      processEscapes: true,
+    },
+    // Prevent MathJax from running automatically. We will control it manually from React.
+    startup: {
+      ready: () => {
+        window.MathJax.startup.defaultReady();
+      }
+    }
+  };
+</script>
+<!-- 2. Muat skrip utama MathJax dari CDN -->
+<script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-svg.js"></script>
+<!-- 3. Muat PDF.js dari CDN untuk pemrosesan silabus/PDF -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+<script>
+  if (window.pdfjsLib) {
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+  }
+</script>
+</head>
+<body>
+    <div id="splash-screen">
+      <img src="assets/OtakPNG.png" alt="Otak Logo">
+      <h1 class="font-serif">BelajarSoal</h1>
+    </div>
+    <div id="root" style="opacity: 0; transition: opacity 0.5s ease-in;"></div>
+    <script type="module" src="/src/index.tsx"></script>
+</body>
+</html>
