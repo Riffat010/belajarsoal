@@ -1,15 +1,9 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import jsQR from 'jsqr';
 import { 
-    DataMatrixReader,
-    MultiFormatReader,
-    BarcodeFormat,
-    DecodeHintType,
-    BinaryBitmap,
-    HybridBinarizer,
-    GlobalHistogramBinarizer,
-    RGBLuminanceSource
-} from '@zxing/library';
+    BrowserQRCodeReader, 
+    BrowserDatamatrixCodeReader 
+} from '@zxing/browser';
 import { verifyBarcodeWithServer, sha256Hex } from '../services/securityService';
 import { useLanguage } from '../contexts/LanguageContext';
 import { 
@@ -30,16 +24,25 @@ interface SecurityScannerModalProps {
     onSuccess: () => void;
 }
 
-// Global ZXing hints configured for maximum sensitivity
-const globalHints = new Map<DecodeHintType, any>();
-globalHints.set(DecodeHintType.POSSIBLE_FORMATS, [
-    BarcodeFormat.DATA_MATRIX,
-    BarcodeFormat.QR_CODE,
-    BarcodeFormat.AZTEC
-]);
-globalHints.set(DecodeHintType.TRY_HARDER, true);
+// Cached ZXing browser readers (standalone, prevents MultiFormatReader: non-ReaderException)
+let cachedBrowserQrReader: BrowserQRCodeReader | null = null;
+let cachedBrowserDmReader: BrowserDatamatrixCodeReader | null = null;
 
-// Cache safe native BarcodeDetector
+function getBrowserQrReader(): BrowserQRCodeReader {
+    if (!cachedBrowserQrReader) {
+        cachedBrowserQrReader = new BrowserQRCodeReader();
+    }
+    return cachedBrowserQrReader;
+}
+
+function getBrowserDmReader(): BrowserDatamatrixCodeReader {
+    if (!cachedBrowserDmReader) {
+        cachedBrowserDmReader = new BrowserDatamatrixCodeReader();
+    }
+    return cachedBrowserDmReader;
+}
+
+// Safe native BarcodeDetector with verified format check
 let nativeDetectorPromise: Promise<any> | null = null;
 async function getSafeBarcodeDetector(): Promise<any> {
     if (typeof window === 'undefined' || !('BarcodeDetector' in window)) return null;
@@ -49,7 +52,7 @@ async function getSafeBarcodeDetector(): Promise<any> {
             const BD = (window as any).BarcodeDetector;
             if (typeof BD.getSupportedFormats === 'function') {
                 const supported: string[] = await BD.getSupportedFormats();
-                const wanted = ['qr_code', 'data_matrix', 'aztec', 'code_128', 'code_39'].filter(f => supported.includes(f));
+                const wanted = ['data_matrix', 'qr_code', 'aztec', 'code_128', 'code_39'].filter(f => supported.includes(f));
                 if (wanted.length > 0) {
                     return new BD({ formats: wanted });
                 }
@@ -173,7 +176,7 @@ export const SecurityScannerModal: React.FC<SecurityScannerModalProps> = ({
         if (!ctx) return null;
         const imgData = ctx.getImageData(0, 0, width, height);
 
-        // PIPELINE 1: jsQR (Instant 1-2ms detection for standard QR code, works like Google Lens)
+        // PIPELINE 1: jsQR (Instant 1-2ms detection for QR codes)
         try {
             const qr = jsQR(imgData.data, width, height, {
                 inversionAttempts: 'attemptBoth'
@@ -194,40 +197,40 @@ export const SecurityScannerModal: React.FC<SecurityScannerModalProps> = ({
             }
         } catch (e) {}
 
-        // PIPELINE 3: ZXing DataMatrixReader with multi-binarization
+        // PIPELINE 3: ZXing BrowserDatamatrixCodeReader (for Data Matrix ECC200 codes)
         try {
-            const lum = new RGBLuminanceSource(imgData.data, width, height);
-            const dataMatrixReader = new DataMatrixReader();
+            const dmReader = getBrowserDmReader();
+            const res = await dmReader.decodeFromCanvas(canvas);
+            if (res && res.getText() && res.getText().trim().length > 0) {
+                return res.getText().trim();
+            }
+        } catch (e) {}
 
-            // Pass 3a: HybridBinarizer (adaptive)
-            try {
-                const bitmap = new BinaryBitmap(new HybridBinarizer(lum));
-                const res = dataMatrixReader.decode(bitmap, globalHints);
-                if (res && res.getText()) return res.getText().trim();
-            } catch (e) {}
+        // PIPELINE 4: ZXing BrowserQRCodeReader (uses proper HTMLCanvasElementLuminanceSource)
+        try {
+            const qrReader = getBrowserQrReader();
+            const res = await qrReader.decodeFromCanvas(canvas);
+            if (res && res.getText() && res.getText().trim().length > 0) {
+                return res.getText().trim();
+            }
+        } catch (e) {}
 
-            // Pass 3b: Inverted luminance (dark mode / inverted barcode prints)
-            try {
-                const invLum = lum.invert();
-                const bitmap = new BinaryBitmap(new HybridBinarizer(invLum));
-                const res = dataMatrixReader.decode(bitmap, globalHints);
-                if (res && res.getText()) return res.getText().trim();
-            } catch (e) {}
+        // PIPELINE 5: Invert colors and retry Data Matrix (handles dark background / inverted print)
+        try {
+            const invertedData = ctx.createImageData(width, height);
+            for (let i = 0; i < imgData.data.length; i += 4) {
+                invertedData.data[i] = 255 - imgData.data[i];
+                invertedData.data[i + 1] = 255 - imgData.data[i + 1];
+                invertedData.data[i + 2] = 255 - imgData.data[i + 2];
+                invertedData.data[i + 3] = imgData.data[i + 3];
+            }
+            ctx.putImageData(invertedData, 0, 0);
 
-            // Pass 3c: GlobalHistogramBinarizer (high glare, uneven reflections)
-            try {
-                const bitmap = new BinaryBitmap(new GlobalHistogramBinarizer(lum));
-                const res = dataMatrixReader.decode(bitmap, globalHints);
-                if (res && res.getText()) return res.getText().trim();
-            } catch (e) {}
-
-            // Pass 3d: MultiFormatReader fallback
-            try {
-                const multiReader = new MultiFormatReader();
-                const bitmap = new BinaryBitmap(new HybridBinarizer(lum));
-                const res = multiReader.decode(bitmap, globalHints);
-                if (res && res.getText()) return res.getText().trim();
-            } catch (e) {}
+            const dmReader = getBrowserDmReader();
+            const invRes = await dmReader.decodeFromCanvas(canvas);
+            if (invRes && invRes.getText() && invRes.getText().trim().length > 0) {
+                return invRes.getText().trim();
+            }
         } catch (e) {}
 
         return null;
@@ -246,9 +249,12 @@ export const SecurityScannerModal: React.FC<SecurityScannerModalProps> = ({
         setStatus('verifying');
         setErrorMessage(null);
 
+        // Clean any quotes or leading/trailing formatting
+        const cleanText = rawText.trim().replace(/^["']|["']$/g, '');
+
         try {
             // Verify with server and obtain 3-minute cryptographic session token
-            const result = await verifyBarcodeWithServer(rawText);
+            const result = await verifyBarcodeWithServer(cleanText);
 
             if (result.success) {
                 setStatus('success');
@@ -259,7 +265,7 @@ export const SecurityScannerModal: React.FC<SecurityScannerModalProps> = ({
             } else {
                 setStatus('error');
                 setErrorMessage(result.error || t.securityScanFailed);
-                const computed = await sha256Hex(rawText);
+                const computed = await sha256Hex(cleanText);
                 setDebugInfo(`Hash: ${computed.substring(0, 12)}... (Mismatch)`);
             }
         } catch (e: any) {
@@ -355,8 +361,8 @@ export const SecurityScannerModal: React.FC<SecurityScannerModalProps> = ({
                     }
                 } catch (e) {}
 
-                // Pass 1: Scan full frame
-                const scale = Math.min(1, 1024 / Math.max(videoWidth, videoHeight));
+                // Pass 1: Scan full frame scaled to optimal detection size (max 900px)
+                const scale = Math.min(1, 900 / Math.max(videoWidth, videoHeight));
                 const targetW = Math.round(videoWidth * scale);
                 const targetH = Math.round(videoHeight * scale);
 
@@ -373,8 +379,7 @@ export const SecurityScannerModal: React.FC<SecurityScannerModalProps> = ({
                 }
 
                 // Pass 2: High-density cropped center region (where the user aligns the barcode reticle)
-                // This gives maximum pixel density for small, fine Data Matrix and QR cells!
-                const cropSize = Math.round(Math.min(videoWidth, videoHeight) * 0.6);
+                const cropSize = Math.round(Math.min(videoWidth, videoHeight) * 0.65);
                 const cropX = Math.round((videoWidth - cropSize) / 2);
                 const cropY = Math.round((videoHeight - cropSize) / 2);
 
@@ -417,7 +422,7 @@ export const SecurityScannerModal: React.FC<SecurityScannerModalProps> = ({
         }
     }, [isOpen, startScanning, stopCamera]);
 
-    // Handle manual barcode image upload
+    // Handle manual barcode image upload with multi-scale pipeline
     const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -434,32 +439,62 @@ export const SecurityScannerModal: React.FC<SecurityScannerModalProps> = ({
                 img.onload = resolve;
                 img.onerror = reject;
             });
-
-            const canvas = document.createElement('canvas');
-            canvas.width = img.naturalWidth || img.width;
-            canvas.height = img.naturalHeight || img.height;
-            const ctx = canvas.getContext('2d', { willReadFrequently: true });
-            if (!ctx) throw new Error("Canvas context unavailable");
-            ctx.drawImage(img, 0, 0);
             URL.revokeObjectURL(imageUrl);
 
-            let detectedText = await decodeCanvas(canvas);
+            const origW = img.naturalWidth || img.width;
+            const origH = img.naturalHeight || img.height;
+            if (origW <= 0 || origH <= 0) throw new Error("Invalid image dimensions");
 
-            // If not found, try downscaling if image is huge
-            if (!detectedText && (canvas.width > 1200 || canvas.height > 1200)) {
-                const scaledCanvas = document.createElement('canvas');
-                scaledCanvas.width = Math.round(canvas.width / 2);
-                scaledCanvas.height = Math.round(canvas.height / 2);
-                const sCtx = scaledCanvas.getContext('2d');
-                sCtx?.drawImage(canvas, 0, 0, scaledCanvas.width, scaledCanvas.height);
-                detectedText = await decodeCanvas(scaledCanvas);
+            let detectedText: string | null = null;
+
+            // Pipeline Scale 1: Optimal standard 900px max dimension
+            const scale1 = Math.min(1, 900 / Math.max(origW, origH));
+            const c1 = document.createElement('canvas');
+            c1.width = Math.round(origW * scale1);
+            c1.height = Math.round(origH * scale1);
+            const ctx1 = c1.getContext('2d', { willReadFrequently: true });
+            ctx1?.drawImage(img, 0, 0, c1.width, c1.height);
+            detectedText = await decodeCanvas(c1);
+
+            // Pipeline Scale 2: Medium 600px max dimension (ideal for standard Data Matrix & QR grid)
+            if (!detectedText) {
+                const scale2 = Math.min(1, 600 / Math.max(origW, origH));
+                const c2 = document.createElement('canvas');
+                c2.width = Math.round(origW * scale2);
+                c2.height = Math.round(origH * scale2);
+                const ctx2 = c2.getContext('2d', { willReadFrequently: true });
+                ctx2?.drawImage(img, 0, 0, c2.width, c2.height);
+                detectedText = await decodeCanvas(c2);
+            }
+
+            // Pipeline Scale 3: Center 70% crop (if user took a photo with excess border margins)
+            if (!detectedText) {
+                const cropSize = Math.round(Math.min(origW, origH) * 0.7);
+                const cropX = Math.round((origW - cropSize) / 2);
+                const cropY = Math.round((origH - cropSize) / 2);
+                const c3 = document.createElement('canvas');
+                c3.width = Math.min(800, cropSize);
+                c3.height = Math.min(800, cropSize);
+                const ctx3 = c3.getContext('2d', { willReadFrequently: true });
+                ctx3?.drawImage(img, cropX, cropY, cropSize, cropSize, 0, 0, c3.width, c3.height);
+                detectedText = await decodeCanvas(c3);
+            }
+
+            // Pipeline Scale 4: Original dimensions (if smaller than 1400px)
+            if (!detectedText && origW <= 1400 && origH <= 1400) {
+                const c4 = document.createElement('canvas');
+                c4.width = origW;
+                c4.height = origH;
+                const ctx4 = c4.getContext('2d', { willReadFrequently: true });
+                ctx4?.drawImage(img, 0, 0);
+                detectedText = await decodeCanvas(c4);
             }
 
             if (detectedText) {
                 handleScannedResult(detectedText);
             } else {
                 setStatus('error');
-                setErrorMessage(t.securityScanFailed);
+                setErrorMessage(t.securityScanFailed + " - Pastikan gambar Data Matrix atau QR Code jelas dan tidak buram.");
             }
         } catch (err: any) {
             console.error("Image decode error:", err);
@@ -646,8 +681,8 @@ export const SecurityScannerModal: React.FC<SecurityScannerModalProps> = ({
                         )}
                     </div>
 
-                    {/* Upload File Fallback Button */}
-                    <div className="w-full pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-center">
+                    {/* Action Bar: Upload File Only */}
+                    <div className="w-full pt-3 mt-1 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-center">
                         <input 
                             type="file" 
                             ref={fileInputRef} 
@@ -658,7 +693,7 @@ export const SecurityScannerModal: React.FC<SecurityScannerModalProps> = ({
                         <button
                             type="button"
                             onClick={() => fileInputRef.current?.click()}
-                            className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 flex items-center gap-1.5 py-1.5 px-3 rounded-lg hover:bg-indigo-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                            className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 flex items-center gap-1.5 py-1.5 px-3 rounded-lg hover:bg-indigo-50 dark:hover:bg-slate-800 transition-colors cursor-pointer border border-indigo-200 dark:border-indigo-900/50"
                         >
                             <Upload className="w-3.5 h-3.5" />
                             <span>{t.securityScanUploadFile}</span>
