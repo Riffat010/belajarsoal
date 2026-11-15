@@ -273,10 +273,10 @@ const autoFormatLayout = (text: string): string => {
 };
 
 // -------------------------------------------------------------------------
-// CLIENT-SIDE OCR / PDF TEXT EXTRACTION VIA PDF.js
+// CLIENT-SIDE PDF TEXT EXTRACTION VIA PDF.js
 // -------------------------------------------------------------------------
 
-async function extractTextFromPdf(file: File, forceOcr: boolean = false, disableOcr: boolean = false): Promise<string> {
+async function extractTextFromPdf(file: File): Promise<string> {
     return new Promise(async (resolve, reject) => {
         try {
             const pdfjsLib = (window as any).pdfjsLib;
@@ -288,7 +288,7 @@ async function extractTextFromPdf(file: File, forceOcr: boolean = false, disable
                     const loadedPdfjs = (window as any).pdfjsLib;
                     loadedPdfjs.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
                     try {
-                        const result = await runPdfTextExtraction(file, forceOcr, disableOcr);
+                        const result = await runPdfTextExtraction(file);
                         resolve(result);
                     } catch (err) {
                         reject(err);
@@ -298,7 +298,7 @@ async function extractTextFromPdf(file: File, forceOcr: boolean = false, disable
                 document.head.appendChild(script);
             } else {
                 try {
-                    const result = await runPdfTextExtraction(file, forceOcr, disableOcr);
+                    const result = await runPdfTextExtraction(file);
                     resolve(result);
                 } catch (err) {
                     reject(err);
@@ -310,71 +310,18 @@ async function extractTextFromPdf(file: File, forceOcr: boolean = false, disable
     });
 }
 
-async function runPdfTextExtraction(file: File, forceOcr: boolean = false, disableOcr: boolean = false): Promise<string> {
+async function runPdfTextExtraction(file: File): Promise<string> {
     const arrayBuffer = await file.arrayBuffer();
     const pdfjsLib = (window as any).pdfjsLib;
     const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
     const pdf = await loadingTask.promise;
     let text = "";
-    let hasSelectableText = false;
 
     for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
         const page = await pdf.getPage(pageNum);
         const textContent = await page.getTextContent();
         const pageText = textContent.items.map((item: any) => item.str).join(" ");
-        if (pageText && pageText.trim().length > 15) {
-            hasSelectableText = true;
-        }
         text += `\n--- Page ${pageNum} ---\n` + pageText + "\n";
-    }
-
-    // Dynamic dynamic OCR path if the PDF has empty pages or scanned images, or if OCR is explicitly forced
-    if (!disableOcr && (forceOcr || !hasSelectableText || text.trim().length < 60)) {
-        console.log("Menjalankan modul OCR lokal karena opsi forceOcr atau dokumen scan...");
-        
-        // Load Tesseract.js dynamically from CDN
-        const tesseract = await new Promise<any>((resolveTess, rejectTess) => {
-            if ((window as any).Tesseract) {
-                resolveTess((window as any).Tesseract);
-            } else {
-                const script = document.createElement('script');
-                script.src = 'https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/4.0.2/tesseract.min.js';
-                script.onload = () => resolveTess((window as any).Tesseract);
-                script.onerror = () => rejectTess(new Error("Gagal memuat modul OCR Tesseract.js dari CDN."));
-                document.head.appendChild(script);
-            }
-        });
-
-        let ocrTextCombined = "";
-        for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
-            console.log(`[OCR Lokal] Memproses OCR Halaman ${pageNum}/${pdf.numPages}...`);
-            const page = await pdf.getPage(pageNum);
-            
-            // Create a canvas to render the PDF page as an image
-            const viewport = page.getViewport({ scale: 1.8 }); // 1.8x scale renders text crisply for highest OCR accuracy
-            const canvas = document.createElement('canvas');
-            const context = canvas.getContext('2d');
-            if (context) {
-                canvas.height = viewport.height;
-                canvas.width = viewport.width;
-
-                const renderContext = {
-                    canvasContext: context,
-                    viewport: viewport
-                };
-                await page.render(renderContext).promise;
-
-                // Recognize text with combined languages (English & Indonesian support)
-                const ocrResult = await tesseract.recognize(canvas, 'eng+ind');
-                const pageOcrText = ocrResult.data.text || "";
-                ocrTextCombined += `\n--- Page ${pageNum} (Hasil OCR Lokal) ---\n` + pageOcrText + "\n";
-            }
-        }
-        
-        if (ocrTextCombined.trim().length > 10) {
-            text = ocrTextCombined;
-            console.log("OCR lokal selesai. Hasil OCR berhasil digabungkan.");
-        }
     }
 
     return text;
@@ -732,11 +679,8 @@ export const generateFreestyleQuestions = async (
         // 1) Read the input source syllabus file or text
         let sourceText = "";
         if (source.file) {
-            const isNemotron = engine === 'nvidia';
-            const disableOcr = isNemotron;
-            const forceOcr = false;
             onProgress?.(10, "Mengekstrak teks dokumen PDF / Silabus...");
-            sourceText = await extractTextFromPdf(source.file, forceOcr, disableOcr);
+            sourceText = await extractTextFromPdf(source.file);
             console.log("Syllabus text extracted successfully. Length:", sourceText.length);
         } else if (source.prompt) {
             sourceText = source.prompt;
@@ -746,15 +690,11 @@ export const generateFreestyleQuestions = async (
         let materialText = "";
         const mFiles = source.materialFiles || (source.materialFile ? [source.materialFile] : []);
         if (mFiles.length > 0) {
-            const isNemotron = engine === 'nvidia';
-            const disableOcr = isNemotron;
-            const forceOcr = false;
-            
             for (let i = 0; i < mFiles.length; i++) {
                 const mFile = mFiles[i];
                 const fileNum = mFiles.length > 1 ? ` (${i + 1}/${mFiles.length})` : "";
                 onProgress?.(12 + Math.round((i / mFiles.length) * 8), `Mengekstrak teks rujukan${fileNum}: ${mFile.name}...`);
-                const text = await extractTextFromPdf(mFile, forceOcr, disableOcr);
+                const text = await extractTextFromPdf(mFile);
                 materialText += `\n\n--- DOKUMEN RUJUKAN/BUKU PENDUKUNG: ${mFile.name} ---\n\n${text}`;
             }
         }
