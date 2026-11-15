@@ -94,8 +94,15 @@ export const SecurityScannerModal: React.FC<SecurityScannerModalProps> = ({
     const fileInputRef = useRef<HTMLInputElement | null>(null);
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const streamRef = useRef<MediaStream | null>(null);
+    const activeStreamsRef = useRef<Set<MediaStream>>(new Set());
     const scanIntervalRef = useRef<any>(null);
     const isScanningActiveRef = useRef<boolean>(false);
+    const isProcessingFrameRef = useRef<boolean>(false);
+    const isMountedRef = useRef<boolean>(true);
+    const isOpenRef = useRef<boolean>(isOpen);
+    const scanSessionIdRef = useRef<number>(0);
+
+    isOpenRef.current = isOpen;
 
     const [isScanning, setIsScanning] = useState(false);
     const [cameraDevices, setCameraDevices] = useState<MediaDeviceInfo[]>([]);
@@ -106,24 +113,37 @@ export const SecurityScannerModal: React.FC<SecurityScannerModalProps> = ({
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [debugInfo, setDebugInfo] = useState<string | null>(null);
 
+    const stopMediaStreamTracks = useCallback((stream: MediaStream | null | undefined) => {
+        if (!stream) return;
+        try {
+            stream.getTracks().forEach(track => {
+                try {
+                    track.enabled = false;
+                    track.stop();
+                } catch (e) {}
+            });
+        } catch (e) {}
+    }, []);
+
     // TOTAL AND IMMEDIATE CAMERA SHUTDOWN
-    // Shuts off all media tracks, unbinds video stream, cancels all intervals
+    // Shuts off all media tracks, unbinds video stream, cancels all intervals and pending starts
     const stopCamera = useCallback(() => {
+        scanSessionIdRef.current += 1;
         isScanningActiveRef.current = false;
+        isProcessingFrameRef.current = false;
+
         if (scanIntervalRef.current) {
             clearInterval(scanIntervalRef.current);
             scanIntervalRef.current = null;
         }
 
+        if (activeStreamsRef.current.size > 0) {
+            activeStreamsRef.current.forEach(s => stopMediaStreamTracks(s));
+            activeStreamsRef.current.clear();
+        }
+
         if (streamRef.current) {
-            try {
-                streamRef.current.getTracks().forEach(track => {
-                    try {
-                        track.stop();
-                        track.enabled = false;
-                    } catch (e) {}
-                });
-            } catch (e) {}
+            stopMediaStreamTracks(streamRef.current);
             streamRef.current = null;
         }
 
@@ -131,12 +151,7 @@ export const SecurityScannerModal: React.FC<SecurityScannerModalProps> = ({
             try {
                 if (videoRef.current.srcObject) {
                     const s = videoRef.current.srcObject as MediaStream;
-                    s.getTracks().forEach(track => {
-                        try {
-                            track.stop();
-                            track.enabled = false;
-                        } catch (e) {}
-                    });
+                    stopMediaStreamTracks(s);
                     videoRef.current.srcObject = null;
                 }
                 videoRef.current.pause();
@@ -145,10 +160,21 @@ export const SecurityScannerModal: React.FC<SecurityScannerModalProps> = ({
             } catch (e) {}
         }
 
-        setIsScanning(false);
-        setTorchOn(false);
-        setTorchAvailable(false);
-    }, []);
+        if (isMountedRef.current) {
+            setIsScanning(false);
+            setTorchOn(false);
+            setTorchAvailable(false);
+        }
+    }, [stopMediaStreamTracks]);
+
+    // Ensure unmount always cleans up every active camera stream track
+    useEffect(() => {
+        isMountedRef.current = true;
+        return () => {
+            isMountedRef.current = false;
+            stopCamera();
+        };
+    }, [stopCamera]);
 
     // Toggle flashlight/torch if supported
     const toggleTorch = useCallback(async () => {
@@ -246,6 +272,7 @@ export const SecurityScannerModal: React.FC<SecurityScannerModalProps> = ({
         // 2. Play feedback chime
         playSuccessBeep();
 
+        if (!isMountedRef.current) return;
         setStatus('verifying');
         setErrorMessage(null);
 
@@ -255,29 +282,39 @@ export const SecurityScannerModal: React.FC<SecurityScannerModalProps> = ({
         try {
             // Verify with server and obtain 3-minute cryptographic session token
             const result = await verifyBarcodeWithServer(cleanText);
+            if (!isMountedRef.current) return;
 
             if (result.success) {
                 setStatus('success');
                 // Brief pause for visual confirmation then trigger onSuccess
                 setTimeout(() => {
-                    onSuccess();
+                    if (isMountedRef.current) {
+                        onSuccess();
+                    }
                 }, 400);
             } else {
                 setStatus('error');
                 setErrorMessage(result.error || t.securityScanFailed);
                 const computed = await sha256Hex(cleanText);
-                setDebugInfo(`Hash: ${computed.substring(0, 12)}... (Mismatch)`);
+                if (isMountedRef.current) {
+                    setDebugInfo(`Hash: ${computed.substring(0, 12)}... (Mismatch)`);
+                }
             }
         } catch (e: any) {
             console.error("Verification error:", e);
-            setStatus('error');
-            setErrorMessage(t.securityScanFailed);
+            if (isMountedRef.current) {
+                setStatus('error');
+                setErrorMessage(t.securityScanFailed);
+            }
         }
     }, [onSuccess, stopCamera, t]);
 
     // Start camera video stream and scan interval loop
     const startScanning = useCallback(async (deviceId?: string) => {
         stopCamera();
+        const sessionId = scanSessionIdRef.current;
+
+        if (!isMountedRef.current || !isOpenRef.current) return;
         setErrorMessage(null);
         setStatus('idle');
         setDebugInfo(null);
@@ -286,6 +323,9 @@ export const SecurityScannerModal: React.FC<SecurityScannerModalProps> = ({
             // Enumerate camera devices for device switcher
             if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
                 const allDevices = await navigator.mediaDevices.enumerateDevices();
+                if (!isMountedRef.current || !isOpenRef.current || sessionId !== scanSessionIdRef.current) {
+                    return;
+                }
                 const videoInputs = allDevices.filter(d => d.kind === 'videoinput');
                 setCameraDevices(videoInputs);
             }
@@ -307,6 +347,14 @@ export const SecurityScannerModal: React.FC<SecurityScannerModalProps> = ({
             };
 
             const stream = await navigator.mediaDevices.getUserMedia(constraints);
+
+            // CRITICAL: If modal closed or unmounted while waiting for camera permission, stop tracks immediately!
+            if (!isMountedRef.current || !isOpenRef.current || sessionId !== scanSessionIdRef.current) {
+                stopMediaStreamTracks(stream);
+                return;
+            }
+
+            activeStreamsRef.current.add(stream);
             streamRef.current = stream;
 
             // Check torch and autofocus capabilities
@@ -325,9 +373,19 @@ export const SecurityScannerModal: React.FC<SecurityScannerModalProps> = ({
                 } catch (e) {}
             }
 
+            if (!isMountedRef.current || !isOpenRef.current || sessionId !== scanSessionIdRef.current) {
+                stopCamera();
+                return;
+            }
+
             if (videoRef.current) {
                 videoRef.current.srcObject = stream;
                 await videoRef.current.play().catch(() => {});
+            }
+
+            if (!isMountedRef.current || !isOpenRef.current || sessionId !== scanSessionIdRef.current) {
+                stopCamera();
+                return;
             }
 
             setIsScanning(true);
@@ -341,7 +399,17 @@ export const SecurityScannerModal: React.FC<SecurityScannerModalProps> = ({
 
             // Fast scanning interval (runs every 70ms for instantaneous Google-Lens-like detection)
             scanIntervalRef.current = setInterval(async () => {
-                if (!isScanningActiveRef.current || !videoRef.current) return;
+                if (
+                    !isScanningActiveRef.current ||
+                    isProcessingFrameRef.current ||
+                    !videoRef.current ||
+                    !isMountedRef.current ||
+                    !isOpenRef.current ||
+                    sessionId !== scanSessionIdRef.current
+                ) {
+                    return;
+                }
+
                 const video = videoRef.current;
                 if (video.readyState < video.HAVE_CURRENT_DATA) return;
 
@@ -349,60 +417,71 @@ export const SecurityScannerModal: React.FC<SecurityScannerModalProps> = ({
                 const videoHeight = video.videoHeight;
                 if (videoWidth === 0 || videoHeight === 0) return;
 
-                // Priority Step 0: Direct GPU Hardware BarcodeDetector on video element
+                isProcessingFrameRef.current = true;
                 try {
-                    const nativeDetector = await getSafeBarcodeDetector();
-                    if (nativeDetector) {
-                        const barcodes = await nativeDetector.detect(video);
-                        if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
-                            handleScannedResult(barcodes[0].rawValue);
-                            return;
+                    // Priority Step 0: Direct GPU Hardware BarcodeDetector on video element
+                    try {
+                        const nativeDetector = await getSafeBarcodeDetector();
+                        if (!isScanningActiveRef.current || sessionId !== scanSessionIdRef.current) return;
+                        if (nativeDetector) {
+                            const barcodes = await nativeDetector.detect(video);
+                            if (!isScanningActiveRef.current || sessionId !== scanSessionIdRef.current) return;
+                            if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
+                                handleScannedResult(barcodes[0].rawValue);
+                                return;
+                            }
                         }
-                    }
-                } catch (e) {}
+                    } catch (e) {}
 
-                // Pass 1: Scan full frame scaled to optimal detection size (max 900px)
-                const scale = Math.min(1, 900 / Math.max(videoWidth, videoHeight));
-                const targetW = Math.round(videoWidth * scale);
-                const targetH = Math.round(videoHeight * scale);
+                    // Pass 1: Scan full frame scaled to optimal detection size (max 900px)
+                    const scale = Math.min(1, 900 / Math.max(videoWidth, videoHeight));
+                    const targetW = Math.round(videoWidth * scale);
+                    const targetH = Math.round(videoHeight * scale);
 
-                canvas.width = targetW;
-                canvas.height = targetH;
-                const ctx = canvas.getContext('2d', { willReadFrequently: true });
-                if (!ctx) return;
-                ctx.drawImage(video, 0, 0, targetW, targetH);
+                    canvas.width = targetW;
+                    canvas.height = targetH;
+                    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                    if (!ctx) return;
+                    ctx.drawImage(video, 0, 0, targetW, targetH);
 
-                let detectedText = await decodeCanvas(canvas);
-                if (detectedText) {
-                    handleScannedResult(detectedText);
-                    return;
-                }
-
-                // Pass 2: High-density cropped center region (where the user aligns the barcode reticle)
-                const cropSize = Math.round(Math.min(videoWidth, videoHeight) * 0.65);
-                const cropX = Math.round((videoWidth - cropSize) / 2);
-                const cropY = Math.round((videoHeight - cropSize) / 2);
-
-                canvas.width = cropSize;
-                canvas.height = cropSize;
-                const cropCtx = canvas.getContext('2d', { willReadFrequently: true });
-                if (cropCtx) {
-                    cropCtx.drawImage(video, cropX, cropY, cropSize, cropSize, 0, 0, cropSize, cropSize);
-                    detectedText = await decodeCanvas(canvas);
+                    let detectedText = await decodeCanvas(canvas);
+                    if (!isScanningActiveRef.current || sessionId !== scanSessionIdRef.current) return;
                     if (detectedText) {
                         handleScannedResult(detectedText);
                         return;
                     }
+
+                    // Pass 2: High-density cropped center region (where the user aligns the barcode reticle)
+                    const cropSize = Math.round(Math.min(videoWidth, videoHeight) * 0.65);
+                    const cropX = Math.round((videoWidth - cropSize) / 2);
+                    const cropY = Math.round((videoHeight - cropSize) / 2);
+
+                    canvas.width = cropSize;
+                    canvas.height = cropSize;
+                    const cropCtx = canvas.getContext('2d', { willReadFrequently: true });
+                    if (cropCtx) {
+                        cropCtx.drawImage(video, cropX, cropY, cropSize, cropSize, 0, 0, cropSize, cropSize);
+                        detectedText = await decodeCanvas(canvas);
+                        if (!isScanningActiveRef.current || sessionId !== scanSessionIdRef.current) return;
+                        if (detectedText) {
+                            handleScannedResult(detectedText);
+                            return;
+                        }
+                    }
+                } finally {
+                    isProcessingFrameRef.current = false;
                 }
             }, 70);
 
         } catch (err: any) {
             console.error("Camera access error:", err);
             stopCamera();
-            setStatus('error');
-            setErrorMessage(t.securityScanCameraError);
+            if (isMountedRef.current) {
+                setStatus('error');
+                setErrorMessage(t.securityScanCameraError);
+            }
         }
-    }, [decodeCanvas, handleScannedResult, stopCamera, t]);
+    }, [decodeCanvas, handleScannedResult, stopCamera, stopMediaStreamTracks, t]);
 
     // Modal lifecycle: activate camera on open, shut off camera on close
     useEffect(() => {

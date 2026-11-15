@@ -76,7 +76,7 @@ export function determineReasoningEffort(
 export async function fetchAiModel(
     prompt: string, 
     initialEngine: 'nvidia' | 'gemini' = 'gemini',
-    reasoningEffort: 'low' | 'high' | 'max' = 'low'
+    reasoningEffort: 'low' | 'high' | 'max' = 'high'
 ): Promise<string> {
     const maxAttempts = 1000;
     let attempt = 0;
@@ -87,15 +87,20 @@ export async function fetchAiModel(
     while (attempt < maxAttempts) {
         attempt++;
         try {
-            console.log(`[AI Berjuang - Attempt ${attempt}/${maxAttempts}] Menggunakan engine: ${currentEngine === 'gemini' ? 'Model Utama (Google Gemini)' : 'DeepSeek v4 Pro'} (Effort: ${reasoningEffort})...`);
+            console.log(`[AI Berjuang - Attempt ${attempt}/${maxAttempts}] Menggunakan engine: ${currentEngine === 'gemini' ? 'Model Utama (gemini-4-hydrogen)' : 'DeepSeek v4 Pro'} (Effort: ${reasoningEffort})...`);
             
             if (currentEngine === 'gemini') {
+                const thinkingLevel = reasoningEffort === 'low' ? 'LOW' : 'HIGH';
                 const response = await fetch("/api/gemini/chat", {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json"
                     },
-                    body: JSON.stringify({ prompt })
+                    body: JSON.stringify({
+                        prompt,
+                        model: "gemini-4-hydrogen",
+                        thinkingLevel
+                    })
                 });
                 if (!response.ok) {
                     const errBody = await response.text();
@@ -772,7 +777,7 @@ export const generateFreestyleQuestions = async (
         const { count: detectedCount, pgCount, essayCount, isExplicit } = detectSyllabusQuestionCount(sourceText, keterangan || "");
         console.log(`[Auto-Detected Syllabus] Total: ${detectedCount}, PG: ${pgCount}, Essay: ${essayCount}, Is Explicit: ${isExplicit}`);
 
-        const activeEngineName = engine === 'gemini' ? 'Model Utama (gemini-3.5-flash)' : 'DeepSeek v4 Pro';
+        const activeEngineName = engine === 'gemini' ? 'Model Utama (gemini-4-hydrogen)' : 'DeepSeek v4 Pro';
         const displayCountMsg = isExplicit 
             ? `${detectedCount} butir soal (${pgCount} PG, ${essayCount} Essay)` 
             : `menyesuaikan isi dokumen secara dinamis (sekitar 10-15 butir)`;
@@ -1198,10 +1203,6 @@ export const generateIeltsQuestions = async (engine: 'nvidia' | 'gemini' = 'gemi
             success = true;
         } catch (err: any) {
             console.warn(`[IELTS Question Gen Failed] Attempt ${generatorAttempt}/${maxGeneratorAttempts} failed: ${err.message || err}`);
-            if (generatorAttempt % 2 === 0) {
-                activeEngine = activeEngine === 'nvidia' ? 'gemini' : 'nvidia';
-                console.log(`[IELTS Question Gen Switch Engine] Switching path engine to ${activeEngine}`);
-            }
             if (generatorAttempt < maxGeneratorAttempts) {
                 const waitTime = Math.min(10000, 1000 * Math.pow(1.5, generatorAttempt - 1));
                 await new Promise(r => setTimeout(r, waitTime));

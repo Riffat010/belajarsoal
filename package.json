@@ -10,7 +10,7 @@
     "postinstall": "if [ -z \"$VERCEL\" ] && command -v apt-get >/dev/null 2>&1 && [ \"$(id -u)\" = \"0\" ]; then DEBIAN_FRONTEND=noninteractive apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y -q texlive-latex-base texlive-latex-extra texlive-fonts-recommended || true; fi"
   },
   "dependencies": {
-    "@google/genai": "^1.22.0",
+    "@google/genai": "^3.3.0",
     "@vitejs/plugin-react": "^4.3.0",
     "@zxing/browser": "^0.2.1",
     "@zxing/library": "^0.23.0",

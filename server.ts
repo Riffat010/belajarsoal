@@ -125,18 +125,39 @@ app.get('/api/security/session-status', (req, res) => {
 
 
 
-import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 
 const getGeminiKey = () => process.env.VITE_API_KEY || process.env.API_KEY || process.env.GEMINI_API_KEY2 || process.env.GEMINI_API_KEY || '';
 
 const getGenAI = () => {
     const key = getGeminiKey();
     if (!key) throw new Error("Gemini API Key is not set in environment variables");
-    return new GoogleGenAI({ apiKey: key });
+    return new GoogleGenAI({
+        apiKey: key,
+        httpOptions: {
+            headers: {
+                'User-Agent': 'aistudio-build',
+            },
+        },
+    });
+};
+
+const resolveThinkingLevel = (level?: string): ThinkingLevel => {
+    switch ((level || '').toUpperCase()) {
+        case 'XHIGH':
+            return ThinkingLevel.XHIGH;
+        case 'MEDIUM':
+            return ThinkingLevel.MEDIUM;
+        case 'LOW':
+            return ThinkingLevel.LOW;
+        case 'HIGH':
+        default:
+            return ThinkingLevel.HIGH;
+    }
 };
 
 const generateContentWithRetry = async (ai: GoogleGenAI, params: any, customModels?: string[]) => {
-    const models = customModels || ['gemini-3.5-flash'];
+    const models = customModels || ['gemini-4-hydrogen'];
     let lastError: any = null;
     for (const model of models) {
         for (let attempt = 0; attempt < 2; attempt++) {
@@ -161,9 +182,24 @@ const generateContentWithRetry = async (ai: GoogleGenAI, params: any, customMode
 
 app.post('/api/gemini/chat', async (req, res) => {
     try {
-        const { prompt } = req.body;
+        const { prompt, messages, model, thinkingLevel } = req.body;
         const ai = getGenAI();
-        const response = await generateContentWithRetry(ai, { contents: prompt });
+        const targetModel = model || 'gemini-4-hydrogen';
+        const contents = messages && Array.isArray(messages) ? messages : prompt;
+        const resolvedThinkingLevel = resolveThinkingLevel(thinkingLevel);
+
+        const response = await generateContentWithRetry(
+            ai,
+            {
+                contents,
+                config: {
+                    thinkingConfig: {
+                        thinkingLevel: resolvedThinkingLevel,
+                    },
+                },
+            },
+            [targetModel]
+        );
         res.json({ choices: [{ message: { content: response.text } }] });
     } catch (e: any) {
         console.error("Gemini Chat Error:", e);
