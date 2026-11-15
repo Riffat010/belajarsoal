@@ -127,13 +127,22 @@ app.get('/api/security/session-status', (req, res) => {
 
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 
-const getGeminiKey = () => process.env.VITE_API_KEY || process.env.API_KEY || process.env.GEMINI_API_KEY2 || process.env.GEMINI_API_KEY || '';
+const getGeminiKeys = (): string[] => {
+    const candidates = [
+        process.env.GEMINI_API_KEY,
+        process.env.GEMINI_API_KEY2,
+        process.env.API_KEY,
+        process.env.VITE_API_KEY,
+    ]
+        .map((k) => (typeof k === 'string' ? k.trim() : ''))
+        .filter((k) => k.length > 0);
 
-const getGenAI = () => {
-    const key = getGeminiKey();
-    if (!key) throw new Error("Gemini API Key is not set in environment variables");
+    return Array.from(new Set(candidates));
+};
+
+const createGenAIClient = (apiKey: string) => {
     return new GoogleGenAI({
-        apiKey: key,
+        apiKey,
         httpOptions: {
             headers: {
                 'User-Agent': 'aistudio-build',
@@ -156,40 +165,53 @@ const resolveThinkingLevel = (level?: string): ThinkingLevel => {
     }
 };
 
-const generateContentWithRetry = async (ai: GoogleGenAI, params: any, customModels?: string[]) => {
+const generateContentWithRetry = async (params: any, customModels?: string[]) => {
+    const keys = getGeminiKeys();
+    if (keys.length === 0) {
+        throw new Error("Gemini API Key is not set in environment variables");
+    }
+
     const models = customModels || ['gemini-4-hydrogen'];
     let lastError: any = null;
-    for (const model of models) {
-        for (let attempt = 0; attempt < 2; attempt++) {
-            try {
-                return await ai.models.generateContent({
-                    ...params,
-                    model,
-                });
-            } catch (e: any) {
-                lastError = e;
-                const errMsg = e?.message || '';
-                if (e?.status === 503 || errMsg.includes('503') || errMsg.includes('UNAVAILABLE') || errMsg.includes('high demand') || errMsg.includes('404') || errMsg.includes('NOT_FOUND')) {
-                    await new Promise(r => setTimeout(r, 800 * (attempt + 1)));
-                    continue;
+
+    for (let keyIdx = 0; keyIdx < keys.length; keyIdx++) {
+        const ai = createGenAIClient(keys[keyIdx]);
+
+        for (const model of models) {
+            for (let attempt = 0; attempt < 2; attempt++) {
+                try {
+                    return await ai.models.generateContent({
+                        ...params,
+                        model,
+                    });
+                } catch (e: any) {
+                    lastError = e;
+                    const errMsg = e?.message || '';
+                    if (e?.status === 503 || errMsg.includes('503') || errMsg.includes('UNAVAILABLE') || errMsg.includes('high demand') || errMsg.includes('404') || errMsg.includes('NOT_FOUND')) {
+                        await new Promise(r => setTimeout(r, 800 * (attempt + 1)));
+                        continue;
+                    }
+                    break;
                 }
-                break;
             }
         }
+
+        if (keyIdx < keys.length - 1) {
+            console.warn(`[Gemini Failover] Key #${keyIdx + 1} gagal, beralih ke key cadangan #${keyIdx + 2}...`);
+        }
     }
+
     throw lastError;
 };
 
 app.post('/api/gemini/chat', async (req, res) => {
     try {
         const { prompt, messages, model, thinkingLevel } = req.body;
-        const ai = getGenAI();
         const targetModel = model || 'gemini-4-hydrogen';
         const contents = messages && Array.isArray(messages) ? messages : prompt;
         const resolvedThinkingLevel = resolveThinkingLevel(thinkingLevel);
 
         const response = await generateContentWithRetry(
-            ai,
             {
                 contents,
                 config: {
@@ -251,8 +273,7 @@ app.post('/api/chat', async (req, res) => {
 app.post('/api/gemini/verify-prompt', async (req, res) => {
     try {
         const { prompt } = req.body;
-        const ai = getGenAI();
-        const response = await generateContentWithRetry(ai, {
+        const response = await generateContentWithRetry({
             contents: `Please analyze this prompt for an exam generation system. Is it appropriate? 
 User prompt: "${prompt}"
 Reply in JSON with this schema: { "isValid": boolean, "correctedPrompt": string, "reason": string | null }`,
@@ -280,8 +301,7 @@ app.post('/api/gemini/verify-id', async (req, res) => {
     const { name } = req.body || {};
     try {
         const { imageBase64, level } = req.body;
-        const ai = getGenAI();
-        const response = await generateContentWithRetry(ai, {
+        const response = await generateContentWithRetry({
             contents: [
                 {
                     inlineData: {
