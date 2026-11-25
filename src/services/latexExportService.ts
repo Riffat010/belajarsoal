@@ -1,5 +1,5 @@
 import { Question, UserData, StartData } from '../types';
-import { autoFormatMathInText } from '../utils/mathUtils';
+import { autoFormatMathInText, cleanUnescapedNewlines } from '../utils/mathUtils';
 import { getActiveSessionToken } from './securityService';
 
 function escapeLatexText(text: string): string {
@@ -32,7 +32,8 @@ function cleanTikzCode(code: string): string {
 
 function cleanLatexTable(code: string): string {
     if (!code) return '';
-    let cleaned = code.replace(/```latex/g, '').replace(/```table/g, '').replace(/```/g, '').trim();
+    let cleaned = cleanUnescapedNewlines(code);
+    cleaned = cleaned.replace(/```latex/g, '').replace(/```table/g, '').replace(/```/g, '').trim();
     if (cleaned.includes('\\begin{document}')) {
         const start = cleaned.indexOf('\\begin{document}') + 16;
         const end = cleaned.lastIndexOf('\\end{document}');
@@ -40,7 +41,16 @@ function cleanLatexTable(code: string): string {
             cleaned = cleaned.substring(start, end).trim();
         }
     }
-    return cleaned;
+    // Remove float table environment (\begin{table} ... \end{table}) which is incompatible inside multicols*
+    cleaned = cleaned.replace(/\\begin\{table\}(?:\[[^\]]*\])?/gi, '');
+    cleaned = cleaned.replace(/\\end\{table\}/gi, '');
+    // Strip existing \begin{center} and \end{center} to avoid nested duplicates
+    cleaned = cleaned.replace(/\\begin\{center\}/gi, '').replace(/\\end\{center\}/gi, '');
+    // Convert HTML bold/italic in table cells if present
+    cleaned = cleaned.replace(/<b>(.*?)<\/b>/gi, '\\textbf{$1}').replace(/<i>(.*?)<\/i>/gi, '\\textit{$1}');
+    // Repair single backslash at end of table row into proper LaTeX double backslash \\
+    cleaned = cleaned.replace(/(?<!\\)\\\s*(?=\n|\\hline|$)/g, '\\\\\n');
+    return cleaned.trim();
 }
 
 function cleanChoiceText(choice: string): string {
@@ -57,18 +67,26 @@ function convertMarkdownToLatex(text: string): string {
             return part;
         }
         let tex = part;
+        tex = tex.replace(/<b>(.*?)<\/b>/gi, '\\textbf{$1}');
+        tex = tex.replace(/<strong>(.*?)<\/strong>/gi, '\\textbf{$1}');
+        tex = tex.replace(/<i>(.*?)<\/i>/gi, '\\textit{$1}');
+        tex = tex.replace(/<em>(.*?)<\/em>/gi, '\\textit{$1}');
+        tex = tex.replace(/<u>(.*?)<\/u>/gi, '\\underline{$1}');
         tex = tex.replace(/\*\*(.*?)\*\*/g, '\\textbf{$1}');
         tex = tex.replace(/\*(.*?)\*/g, '\\textit{$1}');
         
-        // Handle line breaks cleanly without producing illegal '\\' in LaTeX paragraph mode
+        // Handle line breaks cleanly:
+        // Multiple newlines -> paragraph break with vertical spacing
         tex = tex.replace(/\n\n+/g, ' \\par\\vspace{0.15cm}\\noindent ');
-        tex = tex.replace(/\n/g, ' ');
+        // Single newline -> line break so numbered items like (1), (2) drop down cleanly
+        tex = tex.replace(/\n/g, ' \\par\\noindent ');
         
         // Escape special LaTeX characters if not already escaped
         tex = tex.replace(/(?<!\\)%/g, '\\%');
         tex = tex.replace(/(?<!\\)_/g, '\\_');
         tex = tex.replace(/(?<!\\)&/g, '\\&');
         tex = tex.replace(/(?<!\\)#/g, '\\#');
+        tex = tex.replace(/(?<!\\)\^/g, '\\textasciicircum{}');
         return tex;
     }).join('');
 }
@@ -95,9 +113,9 @@ const convertSvgToPngBase64 = (svgBase64: string): Promise<string> => {
 
 export const exportQuestionsToLatexZip = async (
     questions: Question[], 
-    userData: UserData | null, 
+    _userData: UserData | null, 
     startData: StartData, 
-    zipFilename: string,
+    _zipFilename: string,
     customSubjectName?: string
 ) => {
     let imageCounter = 1;
@@ -107,10 +125,11 @@ export const exportQuestionsToLatexZip = async (
     let essayQuestions = questions.filter(q => q.type === 'essay');
 
     const isEn = startData?.language === 'en';
-    const defaultSubj = isEn ? 'Exam Subject' : 'Subjek';
+    const defaultSubj = isEn ? 'Exam Subject' : 'Nama mata pelajaran';
+    const savedSubject = typeof window !== 'undefined' ? localStorage.getItem('detectedSubjectName') : null;
     const rawSubject = customSubjectName && customSubjectName.trim() 
         ? customSubjectName.trim() 
-        : (startData?.detectedSubjectName || defaultSubj);
+        : (startData?.detectedSubjectName || savedSubject || defaultSubj);
     const subjectTitle = escapeLatexText(rawSubject);
 
     let latexCode = `\\documentclass{article}
@@ -121,13 +140,16 @@ export const exportQuestionsToLatexZip = async (
 \\usepackage{multicol}
 \\usepackage{enumitem} 
 \\usepackage{tikz}
+\\usepackage{pgfplots}
+\\pgfplotsset{compat=1.18}
 \\usepackage{booktabs}
-
+\\usepackage{tabularx}
 \\begin{document}
 \\begin{center}
     {\\textbf{${subjectTitle}}} 
 \\end{center}
 \\hrule 
+
 
 `;
 
@@ -141,7 +163,7 @@ export const exportQuestionsToLatexZip = async (
             const filename = `image_${imageCounter}.png`;
             images.push({ filename, data: finalBase64 });
             imageCounter++;
-            return `\\begin{center}\n\\includegraphics[width=0.85\\linewidth]{${filename}}\n\\end{center}\n`;
+            return `\\begin{center}\n            \\includegraphics[width=0.8\\linewidth]{${filename}}\n        \\end{center}\n`;
         } catch (e) {
             console.error("Error processing image for LaTeX", e);
             return '';
@@ -158,7 +180,7 @@ export const exportQuestionsToLatexZip = async (
             if (q.tikzCode) {
                 const cleanTikz = cleanTikzCode(q.tikzCode);
                 if (cleanTikz) {
-                    latexCode += `        \\begin{center}\n        ${cleanTikz}\n        \\end{center}\n`;
+                    latexCode += `        \\begin{center}\n            \\resizebox{0.85\\linewidth}{!}{%\n                ${cleanTikz}%\n            }\n        \\end{center}\n`;
                 }
             } else if (q.diagram) {
                 let imgLatex = await processImageAsync(q.diagram);
@@ -170,7 +192,7 @@ export const exportQuestionsToLatexZip = async (
             if (q.latexTable) {
                 const cleanTable = cleanLatexTable(q.latexTable);
                 if (cleanTable) {
-                    latexCode += `        \\begin{center}\n        ${cleanTable}\n        \\end{center}\n`;
+                    latexCode += `        \\begin{center}\n        {\\footnotesize\\setlength{\\tabcolsep}{3pt}\n        ${cleanTable}\n        }\n        \\end{center}\n`;
                 }
             }
 
@@ -202,7 +224,7 @@ export const exportQuestionsToLatexZip = async (
             if (q.tikzCode) {
                 const cleanTikz = cleanTikzCode(q.tikzCode);
                 if (cleanTikz) {
-                    latexCode += `    \\begin{center}\n    ${cleanTikz}\n    \\end{center}\n`;
+                    latexCode += `    \\begin{center}\n        \\resizebox{0.85\\linewidth}{!}{%\n            ${cleanTikz}%\n        }\n    \\end{center}\n`;
                 }
             } else if (q.diagram) {
                 let imgLatex = await processImageAsync(q.diagram);
@@ -214,7 +236,7 @@ export const exportQuestionsToLatexZip = async (
             if (q.latexTable) {
                  const cleanTable = cleanLatexTable(q.latexTable);
                  if (cleanTable) {
-                     latexCode += `    \\begin{center}\n    ${cleanTable}\n    \\end{center}\n`;
+                     latexCode += `    \\begin{center}\n    {\\footnotesize\\setlength{\\tabcolsep}{3pt}\n    ${cleanTable}\n    }\n    \\end{center}\n`;
                  }
             }
             
@@ -224,8 +246,6 @@ export const exportQuestionsToLatexZip = async (
             } else if (q.referenceContent) {
                  latexCode += `    \\vspace{0.15cm}\n    \\begin{quote}\n    ${convertMarkdownToLatex(q.referenceContent)}\n    \\end{quote}\n    \\vspace{0.15cm}\n`;
             }
-            
-            latexCode += `    \\par\\vspace{1.5cm} % Space for answering\n\n`;
         }
         latexCode += `\\end{enumerate}\n\n`;
 
@@ -235,6 +255,9 @@ export const exportQuestionsToLatexZip = async (
     }
 
     if (pgQuestions.length > 0) {
+        if (essayQuestions.length === 0) {
+            latexCode += `\\newpage\n`;
+        }
         latexCode += `\\section{${isEn ? 'Multiple Choice Answer Key' : 'Kunci Jawaban Pilihan Ganda'}}\n`;
         latexCode += `\\begin{enumerate}\n`;
         for (const q of pgQuestions) {

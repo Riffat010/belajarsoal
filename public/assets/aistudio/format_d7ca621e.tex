@@ -1,0 +1,80 @@
+\documentclass{article}
+\usepackage[top=1.5cm, bottom=2cm, left=2cm, right=2cm]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{multicol}
+\usepackage{enumitem} 
+\usepackage{tikz}
+\begin{document}
+\begin{center}
+    {\textbf{Nama mata pelajaran}} 
+\end{center}
+\hrule 
+
+
+\section{Pilihan Ganda}
+\begin{multicols*}{2} 
+    \begin{enumerate}
+     \item Contoh soal nomor satu
+    \begin{enumerate}[label=\alph*), nosep] 
+            \item Pilihan A  
+            \item Pilihan B  
+            \item Pilihan C  
+            \item Pilihan D  
+            \item Pilihan E  
+        \end{enumerate}
+        % Soal 2 (Dengan Foto/Gambar)
+        \item Perhatikan gambar di bawah ini!
+        \begin{center}
+            \includegraphics[width=0.8\linewidth]{nama_gambar.png}
+        \end{center}
+        \begin{enumerate}[label=\alph*), nosep] 
+            \item Pilihan A  
+            \item Pilihan B  
+            \item Pilihan C  
+            \item Pilihan D  
+            \item Pilihan E  
+        \end{enumerate}
+
+        % Soal 3 (Dengan TikZ)
+        \item Perhatikan grafik berikut!
+        \begin{center}
+            % resizebox memastikan TikZ tidak melebar keluar kolom
+            \resizebox{0.85\linewidth}{!}{%
+                \begin{tikzpicture}
+                    \draw[->] (0,0) -- (4,0) node[right] {$x$};
+                    \draw[->] (0,0) -- (0,3) node[above] {$y$};
+                    \draw[thick, blue] (0,0) -- (3,2.5);
+                \end{tikzpicture}%
+            }
+        \end{center}
+        \begin{enumerate}[label=\alph*), nosep] 
+            \item Pilihan A  
+            \item Pilihan B  
+            \item Pilihan C  
+            \item Pilihan D  
+            \item Pilihan E  
+        \end{enumerate}
+        
+    \end{enumerate}
+\end{multicols*}
+
+\section{Esai}
+\begin{enumerate}
+    \item Contoh
+\end{enumerate}
+
+\newpage
+\subsection{Lembar Jawaban Esai}
+\newpage
+
+\section{Kunci Jawaban Pilihan Ganda}
+\begin{enumerate}
+    \item 
+\end{enumerate}
+
+\section{Kunci Jawaban Esai}
+\begin{enumerate}
+    \item 
+\end{enumerate}
+\end{document}

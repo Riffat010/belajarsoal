@@ -1,3 +1,5 @@
+import React from 'react';
+import { NavStatus } from '../types';
 import { useLanguage } from '../contexts/LanguageContext';
 
 interface SideNavProps {

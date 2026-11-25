@@ -34,12 +34,38 @@ export interface UserData {
     photo?: string;
 }
 
+export interface AutoSaveDraft {
+    id: string;
+    title: string;
+    sourceType: 'file' | 'prompt';
+    keterangan: string;
+    sourceText: string;
+    materialText: string;
+    detectedSubject: string;
+    detectedDate: string;
+    detectedDuration: string;
+    detectedCount: number;
+    pgCount: number;
+    essayCount: number;
+    totalBatches: number;
+    completedBatchIndices: number[];
+    rawQuestions: any[];
+    previousIndicators: string[];
+    userData: UserData;
+    engine: 'nvidia' | 'gemini';
+    exportFormat?: 'pdf';
+    useDesmos?: boolean;
+    customTime?: number;
+    language: 'id' | 'en';
+    updatedAt: number;
+}
+
 export interface StartData {
     userData: UserData;
     mode: 'ielts' | 'freestyle';
     syllabusFile?: File;
-    materialFile?: File; // File dukungan materi rujukan .pdf
-    materialFiles?: File[]; // File-file dukungan materi rujukan .pdf (maks 9)
+    materialFile?: File; // File dukungan materi rujukan .pdf/.md
+    materialFiles?: File[]; // File-file dukungan materi rujukan .pdf/.md (maks 9)
     prompt?: string;
     customTime?: number; // in minutes
     keterangan?: string;
@@ -49,6 +75,8 @@ export interface StartData {
     useDesmos?: boolean;
     language?: 'id' | 'en';
     detectedSubjectName?: string;
+    resumeDraft?: AutoSaveDraft;
+    importedQuestions?: Question[];
 }
 
 export interface Criteria {

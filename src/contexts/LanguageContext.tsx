@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useMemo, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useMemo, ReactNode } from 'react';
 import { Language, translations, TranslationDictionary } from '../utils/i18n';
 import { Globe } from 'lucide-react';
 

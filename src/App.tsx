@@ -2,6 +2,7 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { Question, UserData, View, StartData } from './types';
 import { generateIeltsQuestions, generateFreestyleQuestions } from './services/geminiService';
 import { exportQuestionsToLatexZip } from './services/latexExportService';
+import { createAutoSaveId, deleteAutoSaveDraft, getAutoSaveDraftById } from './services/autoSaveService';
 import StartScreen from './components/StartScreen';
 import CbtScreen from './components/CbtScreen';
 import ResultScreen from './components/ResultScreen';
@@ -21,6 +22,7 @@ const App: React.FC = () => {
     
     // Menyimpan StartData agar bisa di-resume tanpa input ulang user
     const [lastStartData, setLastStartData] = useState<StartData | null>(null);
+    const activeDraftIdRef = useRef<string | null>(null);
 
     const [testSettings, setTestSettings] = useState<{ mode: 'ielts' | 'freestyle'; time: number }>({ mode: 'ielts', time: 60 * 60 });
     const [loadingProgress, setLoadingProgress] = useState<number | null>(null);
@@ -35,13 +37,26 @@ const App: React.FC = () => {
     const handleStartTest = useCallback(async (data: StartData) => {
         setUserData(data.userData);
         setLastStartData(data); // Simpan data start untuk fitur resume
-        setView('loadingQuestions');
         setErrorData(null);
-        setLoadingProgress(0);
         setTestSettings({
             mode: data.mode,
             time: data.mode === 'ielts' ? 40 * 60 : (data.customTime || 60) * 60,
         });
+
+        if (data.importedQuestions && data.importedQuestions.length > 0) {
+            if (data.detectedSubjectName && data.detectedSubjectName.trim()) {
+                localStorage.setItem('detectedSubjectName', data.detectedSubjectName.trim());
+            } else {
+                localStorage.removeItem('detectedSubjectName');
+            }
+            activeDraftIdRef.current = null;
+            setQuestions(data.importedQuestions);
+            setView('cbt');
+            return;
+        }
+
+        setView('loadingQuestions');
+        setLoadingProgress(0);
 
         // Tentukan pertanyaan awal (kosong atau resume dari sebelumnya)
         let currentQuestions: Question[] = data.existingQuestions || [];
@@ -50,13 +65,16 @@ const App: React.FC = () => {
             currentQuestions = data.existingQuestions;
         }
 
+        let draftId: string | null = null;
         try {
             let newQuestions: Question[];
             const examLanguage = data.language || language;
             if (data.mode === 'freestyle') {
+                draftId = data.resumeDraft?.id || createAutoSaveId();
+                activeDraftIdRef.current = draftId;
                 const source = { file: data.syllabusFile, prompt: data.prompt, materialFile: data.materialFile, materialFiles: data.materialFiles };
                 
-                // Panggil service dengan currentQuestions, engine, dan language
+                // Panggil service dengan currentQuestions, engine, language, dan autoSaveConfig
                 newQuestions = await generateFreestyleQuestions(
                     source, 
                     data.keterangan, 
@@ -70,9 +88,18 @@ const App: React.FC = () => {
                         }
                     },
                     data.engine,
-                    examLanguage
+                    examLanguage,
+                    {
+                        draftId,
+                        resumeDraft: data.resumeDraft,
+                        userData: data.userData,
+                        exportFormat: data.exportFormat,
+                        useDesmos: data.useDesmos,
+                        customTime: data.customTime,
+                    }
                 );
             } else {
+                activeDraftIdRef.current = null;
                 newQuestions = await generateIeltsQuestions(data.engine);
             }
 
@@ -81,9 +108,17 @@ const App: React.FC = () => {
                 
                 // Karena logic di service sudah menggabungkan (concat), kita langsung set
                 if (data.exportFormat === 'pdf') {
-                    setView('start');
                     await exportQuestionsToLatexZip(newQuestions, data.userData, data, `Soal_Ujian.pdf`);
+                    if (draftId) {
+                        deleteAutoSaveDraft(draftId);
+                    }
+                    activeDraftIdRef.current = null;
+                    setView('start');
                 } else {
+                    if (draftId) {
+                        deleteAutoSaveDraft(draftId);
+                    }
+                    activeDraftIdRef.current = null;
                     setQuestions(newQuestions);
                     setView('cbt');
                 }
@@ -133,7 +168,13 @@ const App: React.FC = () => {
 
     // Fungsi Resume Khusus
     const handleResume = () => {
-        if (lastStartData && questions.length > 0) {
+        const savedDraft = activeDraftIdRef.current ? getAutoSaveDraftById(activeDraftIdRef.current) : undefined;
+        if (lastStartData && savedDraft) {
+            handleStartTest({
+                ...lastStartData,
+                resumeDraft: savedDraft,
+            });
+        } else if (lastStartData && questions.length > 0) {
             // Kita panggil handleStartTest lagi, tapi injek 'existingQuestions'
             handleStartTest({
                 ...lastStartData,

@@ -1,11 +1,13 @@
 import React, { useState, useCallback, ChangeEvent, FormEvent, useEffect, useRef } from 'react';
-import { StartData, Quote } from '../types';
-import { generateMotivationalQuote } from '../services/geminiService';
+import { StartData, Quote, AutoSaveDraft, Question } from '../types';
+import { generateMotivationalQuote, svgToPngBase64 } from '../services/geminiService';
 import CustomSelect from './CustomSelect';
 import { useLanguage, LanguageToggle } from '../contexts/LanguageContext';
-import { Lightbulb, Pencil, AlertCircle, Lock, ShieldCheck, ShieldAlert } from 'lucide-react';
+import { Lightbulb, Pencil, AlertCircle, Lock, ShieldCheck, History, X, FileText, MessageSquareText, Play, FileJson } from 'lucide-react';
 import SecurityScannerModal from './SecurityScannerModal';
-import { isSessionActive, getRemainingSessionSeconds, clearSessionToken } from '../services/securityService';
+import { isSessionActive, getRemainingSessionSeconds } from '../services/securityService';
+import { getAutoSaveDrafts, AUTO_SAVE_EVENT } from '../services/autoSaveService';
+import { autoFormatMathInText } from '../utils/mathUtils';
 
 interface StartScreenProps {
     onStart: (data: StartData) => void;
@@ -22,7 +24,7 @@ const StartScreen: React.FC<StartScreenProps> = ({ onStart }) => {
     const [syllabusFile, setSyllabusFile] = useState<File | null>(null);
     const [materialFiles, setMaterialFiles] = useState<File[]>([]);
     const [prompt, setPrompt] = useState('');
-    const [customTime, setCustomTime] = useState<number>(60);
+    const [customTime] = useState<number>(60);
     const [keterangan, setKeterangan] = useState('');
     const [useDesmos, setUseDesmos] = useState(false);
     
@@ -55,15 +57,6 @@ const StartScreen: React.FC<StartScreenProps> = ({ onStart }) => {
         };
         fetchQuote();
     }, [language]);
-
-    const convertFileToBase64 = (file: File): Promise<string> => {
-        return new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.readAsDataURL(file);
-            reader.onload = () => resolve((reader.result as string).split(',')[1]);
-            reader.onerror = error => reject(error);
-        });
-    };
     
     const handleSyllabusUpload = useCallback((event: ChangeEvent<HTMLInputElement>) => {
         setPrompt('');
@@ -103,18 +96,243 @@ const StartScreen: React.FC<StartScreenProps> = ({ onStart }) => {
     const [isSecurityModalOpen, setIsSecurityModalOpen] = useState(false);
     const [pendingAction, setPendingAction] = useState<'exam' | 'pdf' | null>(null);
     const [remainingSessionSec, setRemainingSessionSec] = useState<number>(() => getRemainingSessionSeconds());
+    const [isAutoSaveModalOpen, setIsAutoSaveModalOpen] = useState(false);
+    const [autoSaveDrafts, setAutoSaveDrafts] = useState<AutoSaveDraft[]>(() => getAutoSaveDrafts());
+    const [isJsonInputModalOpen, setIsJsonInputModalOpen] = useState(false);
+    const [jsonInputText, setJsonInputText] = useState('');
+    const [jsonInputError, setJsonInputError] = useState<string | null>(null);
+    const [isImportingJson, setIsImportingJson] = useState(false);
 
     useEffect(() => {
         const updateSessionTimer = () => {
             setRemainingSessionSec(getRemainingSessionSeconds());
         };
+        const updateDrafts = () => {
+            setAutoSaveDrafts(getAutoSaveDrafts());
+        };
         const timer = setInterval(updateSessionTimer, 1000);
         window.addEventListener('cbt-security-session-changed', updateSessionTimer);
+        window.addEventListener(AUTO_SAVE_EVENT, updateDrafts);
+        window.addEventListener('storage', updateDrafts);
         return () => {
             clearInterval(timer);
             window.removeEventListener('cbt-security-session-changed', updateSessionTimer);
+            window.removeEventListener(AUTO_SAVE_EVENT, updateDrafts);
+            window.removeEventListener('storage', updateDrafts);
         };
     }, []);
+
+    const sanitizeDiagramValue = (val: unknown): string | null => {
+        if (typeof val !== 'string') return null;
+        const trimmed = val.trim();
+        if (!trimmed || trimmed === 'null') return null;
+        if (/^(data:image\/|https?:\/\/)/i.test(trimmed)) {
+            return trimmed;
+        }
+        if (trimmed.includes('<svg')) {
+            return trimmed
+                .replace(/<script[\s\S]*?<\/script>/gi, '')
+                .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+                .replace(/javascript:/gi, '');
+        }
+        return null;
+    };
+
+    const parseRawJsonFlexible = (rawText: string): any => {
+        let cleaned = rawText.trim();
+        const fenceMatch = cleaned.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+        if (fenceMatch) {
+            cleaned = fenceMatch[1].trim();
+        }
+        try {
+            return JSON.parse(cleaned);
+        } catch {
+            // Repair common single-escaped LaTeX commands inside JSON strings
+            let repaired = cleaned
+                .replace(/(?<!\\)\\(nabla|neg|neq|ni|notin|nu|nexists|nrightarrow|nleftarrow|nleftrightarrow)(?![a-zA-Z])/g, '\\\\$1')
+                .replace(/(?<!\\)\\([^"\\/nu])/g, '\\\\$1');
+            return JSON.parse(repaired);
+        }
+    };
+
+    const handleImportJsonToCbt = async () => {
+        setJsonInputError(null);
+        const trimmed = jsonInputText.trim();
+        if (!trimmed) {
+            setJsonInputError(language === 'en' ? 'Please paste a valid JSON payload.' : 'Harap masukkan format JSON terlebih dahulu.');
+            return;
+        }
+
+        let parsed: any;
+        try {
+            parsed = parseRawJsonFlexible(trimmed);
+        } catch (err: any) {
+            setJsonInputError(
+                language === 'en'
+                    ? `Invalid JSON format: ${err?.message || 'Unable to parse JSON.'}`
+                    : `Format JSON tidak valid: ${err?.message || 'Gagal membaca JSON.'}`
+            );
+            return;
+        }
+
+        const rawQuestions: any[] = Array.isArray(parsed)
+            ? parsed
+            : (parsed && Array.isArray(parsed.questions) ? parsed.questions : []);
+
+        if (rawQuestions.length === 0) {
+            setJsonInputError(
+                language === 'en'
+                    ? 'JSON must contain a non-empty "questions" array (or be an array of questions).'
+                    : 'JSON harus berisi array "questions" yang tidak kosong (atau berupa array daftar soal).'
+            );
+            return;
+        }
+
+        setIsImportingJson(true);
+        try {
+            const compiledQuestions: Question[] = [];
+
+            for (let i = 0; i < rawQuestions.length; i++) {
+                const item = rawQuestions[i];
+                if (!item || typeof item !== 'object' || typeof item.question !== 'string' || !item.question.trim()) {
+                    continue;
+                }
+
+                const isMultipleChoice =
+                    item.type === 'multiple-choice' ||
+                    (item.type !== 'essay' && Array.isArray(item.choices) && item.choices.length > 0);
+                const resolvedType: 'multiple-choice' | 'essay' = isMultipleChoice ? 'multiple-choice' : 'essay';
+
+                const resolvedChoices =
+                    resolvedType === 'multiple-choice' && Array.isArray(item.choices)
+                        ? item.choices.map((c: any) => autoFormatMathInText(String(c ?? '')))
+                        : undefined;
+
+                const tikzCode = typeof item.tikzCode === 'string' && item.tikzCode.trim() ? item.tikzCode.trim() : null;
+                let diagramData = sanitizeDiagramValue(item.diagram);
+                let graphicMode: 'svg' | 'tikz' | null = diagramData ? 'svg' : null;
+
+                if (diagramData && diagramData.trim().startsWith('<svg')) {
+                    try {
+                        diagramData = await svgToPngBase64(diagramData);
+                    } catch (svgErr) {
+                        console.warn('Gagal mengonversi SVG diagram ke PNG, menggunakan SVG langsung:', svgErr);
+                    }
+                } else if (!diagramData && tikzCode && tikzCode.includes('\\begin{tikzpicture}')) {
+                    try {
+                        const resp = await fetch('/api/compile-tikz', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ tikzCode }),
+                        });
+                        if (resp.ok) {
+                            const tikzRes = await resp.json();
+                            if (tikzRes.success && tikzRes.svg) {
+                                diagramData = await svgToPngBase64(tikzRes.svg);
+                                graphicMode = 'tikz';
+                            }
+                        }
+                    } catch (tikzErr) {
+                        console.warn('Gagal mengompilasi tikzCode dari JSON input:', tikzErr);
+                    }
+                }
+
+                let refContent: string | null =
+                    typeof item.referenceContent === 'string' && item.referenceContent.trim() && item.referenceContent !== 'null'
+                        ? item.referenceContent
+                        : null;
+                if (refContent && (item.referenceType === 'diagram' || item.referenceType === 'image')) {
+                    refContent = sanitizeDiagramValue(refContent);
+                    if (refContent && refContent.trim().startsWith('<svg')) {
+                        try {
+                            refContent = await svgToPngBase64(refContent);
+                        } catch (svgErr) {
+                            console.warn('Gagal mengonversi SVG rujukan ke PNG, menggunakan SVG langsung:', svgErr);
+                        }
+                    }
+                }
+
+                compiledQuestions.push({
+                    id: typeof item.id === 'number' ? item.id : compiledQuestions.length + 1,
+                    category: typeof item.category === 'string' ? item.category : 'Umum',
+                    type: resolvedType,
+                    diagram: diagramData,
+                    tikzCode,
+                    graphicMode,
+                    imagePrompt: typeof item.imagePrompt === 'string' ? item.imagePrompt : undefined,
+                    requiresDrawing: item.requiresDrawing === true,
+                    question: autoFormatMathInText(item.question),
+                    choices: resolvedChoices,
+                    correctAnswer: item.correctAnswer !== undefined && item.correctAnswer !== null ? String(item.correctAnswer).trim() : undefined,
+                    explanation: typeof item.explanation === 'string' ? autoFormatMathInText(item.explanation) : '',
+                    cognitiveLevel: typeof item.cognitiveLevel === 'string' ? item.cognitiveLevel : 'Unspecified',
+                    indicator: typeof item.indicator === 'string' ? item.indicator : `Indikator Soal #${i + 1}`,
+                    latexTable: typeof item.latexTable === 'string' && item.latexTable.trim() && item.latexTable !== 'null' ? item.latexTable.trim() : null,
+                    referenceIdFrom: typeof item.referenceIdFrom === 'number' ? item.referenceIdFrom : null,
+                    referenceIdTo: typeof item.referenceIdTo === 'number' ? item.referenceIdTo : null,
+                    referenceType: item.referenceType || null,
+                    referenceContent: refContent,
+                    referenceTitle: typeof item.referenceTitle === 'string' ? item.referenceTitle : null,
+                });
+            }
+
+            if (compiledQuestions.length === 0) {
+                setJsonInputError(
+                    language === 'en'
+                        ? 'No valid questions found. Each item must include a "question" text.'
+                        : 'Tidak ditemukan butir soal yang valid. Setiap objek soal wajib memiliki field "question".'
+                );
+                return;
+            }
+
+            const detectedSubject = !Array.isArray(parsed) && typeof parsed?.subject === 'string' && parsed.subject.trim()
+                ? parsed.subject.trim()
+                : undefined;
+
+            let parsedMinutes = 60;
+            if (!Array.isArray(parsed) && parsed?.duration) {
+                const durMatch = String(parsed.duration).match(/(\d+)/);
+                if (durMatch) {
+                    const mins = parseInt(durMatch[1], 10);
+                    if (mins > 0 && mins <= 600) parsedMinutes = mins;
+                }
+            }
+
+            setIsJsonInputModalOpen(false);
+            setJsonInputText('');
+            setJsonInputError(null);
+
+            onStart({
+                userData: { name: 'Siswa', level: level || 'SMA / SMK / MA' },
+                mode: 'freestyle',
+                customTime: parsedMinutes,
+                engine,
+                useDesmos,
+                language,
+                detectedSubjectName: detectedSubject,
+                importedQuestions: compiledQuestions,
+            });
+        } finally {
+            setIsImportingJson(false);
+        }
+    };
+
+    const handleResumeDraft = (draft: AutoSaveDraft) => {
+        setIsAutoSaveModalOpen(false);
+        onStart({
+            userData: draft.userData || { name: 'Siswa', level: level || 'SMA / SMK / MA' },
+            mode: 'freestyle',
+            prompt: draft.sourceType === 'prompt' ? draft.title : undefined,
+            keterangan: draft.keterangan || undefined,
+            customTime: draft.customTime,
+            exportFormat: draft.exportFormat,
+            engine: draft.engine || 'gemini',
+            useDesmos: draft.useDesmos || false,
+            language: draft.language || language,
+            detectedSubjectName: draft.detectedSubject && draft.detectedSubject !== 'Umum' ? draft.detectedSubject : undefined,
+            resumeDraft: draft,
+        });
+    };
 
     const triggerProtectedAction = (action: 'exam' | 'pdf') => {
         if (mode === 'freestyle' && !syllabusFile && prompt.trim() === '') {
@@ -176,12 +394,46 @@ const StartScreen: React.FC<StartScreenProps> = ({ onStart }) => {
 
     return (
         <div className="relative p-6 sm:p-10 max-w-2xl mx-auto w-full no-copy bg-white dark:bg-slate-800 rounded-2xl shadow-xl">
+            {/* Top Left Auto Save & Input JSON Buttons */}
+            <div className="absolute top-4 left-4 sm:top-6 sm:left-6 z-20 flex items-center gap-2">
+                <button
+                    type="button"
+                    onClick={() => {
+                        setAutoSaveDrafts(getAutoSaveDrafts());
+                        setIsAutoSaveModalOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-800/95 shadow-sm hover:shadow hover:border-blue-400 dark:hover:border-blue-500 transition-all font-semibold text-xs text-slate-700 dark:text-slate-200 select-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    title={language === 'en' ? 'Auto Save History' : 'Lanjutkan Auto Save'}
+                >
+                    <History className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    <span>Auto Save</span>
+                    {autoSaveDrafts.length > 0 && (
+                        <span className="ml-0.5 inline-flex items-center justify-center min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-blue-600 text-white text-[10px] font-bold">
+                            {autoSaveDrafts.length}
+                        </span>
+                    )}
+                </button>
+
+                <button
+                    type="button"
+                    onClick={() => {
+                        setJsonInputError(null);
+                        setIsJsonInputModalOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-800/95 shadow-sm hover:shadow hover:border-blue-400 dark:hover:border-blue-500 transition-all font-semibold text-xs text-slate-700 dark:text-slate-200 select-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    title={language === 'en' ? 'Input Exam JSON' : 'Input JSON Soal'}
+                >
+                    <FileJson className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    <span>Input</span>
+                </button>
+            </div>
+
             {/* Top Right Language Switcher */}
             <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-20">
                 <LanguageToggle />
             </div>
 
-            <div className="text-center pt-2 sm:pt-0">
+            <div className="text-center pt-10 sm:pt-0">
                 <h1 className="text-3xl sm:text-4xl font-bold text-black dark:text-white mb-2">{t.appTitle}</h1>
                 <p className="text-slate-500 dark:text-slate-400 mb-4 font-sans">{t.appSubtitle}</p>
                  {isQuoteLoading ? (
@@ -261,7 +513,7 @@ const StartScreen: React.FC<StartScreenProps> = ({ onStart }) => {
 
                          <div className="text-center text-sm font-semibold text-slate-400">{t.orDivider}</div>
                         <div>
-                            <input type="file" id="syllabus-upload" ref={syllabusInputRef} onChange={handleSyllabusUpload} accept="application/pdf,.pdf" disabled={!!prompt} className="hidden" />
+                            <input type="file" id="syllabus-upload" ref={syllabusInputRef} onChange={handleSyllabusUpload} accept="application/pdf,.pdf,.md,text/markdown,text/x-markdown" disabled={!!prompt} className="hidden" />
                             <label 
                                 htmlFor={!prompt ? "syllabus-upload" : undefined}
                                 className={`flex items-center justify-center w-full px-4 py-3 border-2 border-dashed rounded-lg transition-colors ${!!prompt ? 'opacity-50 cursor-not-allowed border-slate-200 dark:border-slate-700 bg-slate-100/50 dark:bg-slate-800/10' : 'border-slate-300 dark:border-slate-600 hover:border-blue-500 hover:bg-slate-100 dark:hover:bg-slate-700/50 cursor-pointer'}`}
@@ -308,7 +560,7 @@ const StartScreen: React.FC<StartScreenProps> = ({ onStart }) => {
                                 id="material-upload" 
                                 ref={materialInputRef} 
                                 onChange={handleMaterialUpload} 
-                                accept="application/pdf,.pdf" 
+                                accept="application/pdf,.pdf,.md,text/markdown,text/x-markdown" 
                                 multiple
                                 className="hidden" 
                             />
@@ -433,6 +685,162 @@ const StartScreen: React.FC<StartScreenProps> = ({ onStart }) => {
                 }}
                 onSuccess={handleSecuritySuccess}
             />
+
+            {/* POPUP AUTO SAVE TENGAH LAYAR */}
+            {isAutoSaveModalOpen && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-fade-in"
+                    onClick={() => setIsAutoSaveModalOpen(false)}
+                >
+                    <div
+                        className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 max-w-lg w-full max-h-[80vh] flex flex-col overflow-hidden"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-700">
+                            <h3 className="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                                <History className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                                <span>{language === 'en' ? 'Auto Save Progress' : 'Auto Save Pembuatan Soal'}</span>
+                            </h3>
+                            <button
+                                type="button"
+                                onClick={() => setIsAutoSaveModalOpen(false)}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+                                aria-label="Close"
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+
+                        <div className="p-5 overflow-y-auto space-y-3">
+                            {autoSaveDrafts.length === 0 ? (
+                                <p className="text-sm text-center text-slate-500 dark:text-slate-400 py-8">
+                                    {language === 'en'
+                                        ? 'No unfinished question generations saved.'
+                                        : 'Belum ada progres pembuatan soal yang tersimpan.'}
+                                </p>
+                            ) : (
+                                autoSaveDrafts.map((draft) => (
+                                    <div
+                                        key={draft.id}
+                                        className="p-4 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/50 hover:border-blue-400 dark:hover:border-blue-500 transition-all flex flex-col gap-3"
+                                    >
+                                        <div className="flex items-start gap-2.5">
+                                            {draft.sourceType === 'file' ? (
+                                                <FileText className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+                                            ) : (
+                                                <MessageSquareText className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+                                            )}
+                                            <div className="min-w-0 flex-1">
+                                                <div className="text-sm font-bold text-slate-800 dark:text-slate-100 break-words line-clamp-2">
+                                                    {draft.title}
+                                                </div>
+                                                {draft.keterangan && draft.keterangan.trim() !== '' && (
+                                                    <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 break-words whitespace-pre-wrap">
+                                                        {draft.keterangan}
+                                                    </p>
+                                                )}
+                                                <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-2">
+                                                    Batch {draft.completedBatchIndices.length}/{draft.totalBatches} • {draft.exportFormat === 'pdf' ? (language === 'en' ? 'PDF Export' : 'Ekspor PDF') : 'CBT'}
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div className="flex justify-end">
+                                            <button
+                                                type="button"
+                                                onClick={() => handleResumeDraft(draft)}
+                                                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer"
+                                            >
+                                                <Play className="w-3.5 h-3.5 fill-current" />
+                                                <span>{language === 'en' ? 'Continue' : 'Lanjutkan'}</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                ))
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
+            {/* POPUP INPUT JSON TENGAH LAYAR */}
+            {isJsonInputModalOpen && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-fade-in"
+                    onClick={() => !isImportingJson && setIsJsonInputModalOpen(false)}
+                >
+                    <div
+                        className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 max-w-xl w-full max-h-[85vh] flex flex-col overflow-hidden"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-700">
+                            <h3 className="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                                <FileJson className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                                <span>{language === 'en' ? 'Input Exam JSON' : 'Input JSON Soal'}</span>
+                            </h3>
+                            <button
+                                type="button"
+                                disabled={isImportingJson}
+                                onClick={() => setIsJsonInputModalOpen(false)}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors disabled:opacity-50"
+                                aria-label="Close"
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+
+                        <div className="p-5 overflow-y-auto space-y-3">
+                            <label htmlFor="json-input-textarea" className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200">
+                                {language === 'en'
+                                    ? 'Paste exam JSON (multiple-choice / essay):'
+                                    : 'Tempel format JSON soal (pilihan ganda / esai):'}
+                            </label>
+                            <textarea
+                                id="json-input-textarea"
+                                value={jsonInputText}
+                                onChange={(e) => {
+                                    setJsonInputText(e.target.value);
+                                    if (jsonInputError) setJsonInputError(null);
+                                }}
+                                placeholder={`{\n  "subject": "Fisika",\n  "duration": "60 Menit",\n  "questions": [\n    {\n      "id": 1,\n      "type": "multiple-choice",\n      "question": "...",\n      "choices": ["A. ...", "B. ...", "C. ...", "D. ...", "E. ..."],\n      "correctAnswer": "A",\n      "explanation": "..."\n    }\n  ]\n}`}
+                                rows={11}
+                                spellCheck={false}
+                                disabled={isImportingJson}
+                                className="w-full px-3.5 py-3 rounded-xl border-2 border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-mono text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors disabled:opacity-50"
+                            />
+                            {jsonInputError && (
+                                <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs font-medium text-red-600 dark:text-red-300 flex items-start gap-2">
+                                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                                    <span>{jsonInputError}</span>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="flex items-center justify-end gap-2 px-5 py-4 border-t border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40">
+                            <button
+                                type="button"
+                                disabled={isImportingJson}
+                                onClick={() => setIsJsonInputModalOpen(false)}
+                                className="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors disabled:opacity-50"
+                            >
+                                {t.cancelButton}
+                            </button>
+                            <button
+                                type="button"
+                                disabled={isImportingJson || !jsonInputText.trim()}
+                                onClick={handleImportJsonToCbt}
+                                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:bg-slate-400 dark:disabled:bg-slate-600 text-white text-xs sm:text-sm font-bold shadow-sm transition-colors cursor-pointer disabled:cursor-not-allowed"
+                            >
+                                <Play className="w-3.5 h-3.5 fill-current" />
+                                <span>
+                                    {isImportingJson
+                                        ? (language === 'en' ? 'Processing...' : 'Memproses...')
+                                        : (language === 'en' ? 'Open in CBT' : 'Masuk ke CBT')}
+                                </span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

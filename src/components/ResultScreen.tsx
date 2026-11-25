@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { UserData, Question } from '../types';
 import MathJaxComponent from './MathJaxComponent';
+import LatexTableRenderer from './LatexTableRenderer';
 import { gradeHandwrittenAnswer, gradeEssayAnswer } from '../services/geminiService';
 import { 
-    Trophy, 
     CheckCircle2, 
     XCircle, 
     Clock, 
@@ -16,12 +16,10 @@ import {
     RefreshCw, 
     User, 
     ArrowRight, 
-    Hash, 
     TrendingUp, 
     AlertTriangle,
     Eye,
     EyeOff,
-    MessageSquare,
     Send,
     Sparkles,
     Check,
@@ -374,7 +372,7 @@ Pertanyaan siswa: "${textToSubmit}"`;
                                     isCorrect: result.isCorrect,
                                     feedback: result.feedback,
                                     mistakeAnalysis: result.mistakeAnalysis,
-                                    status: 'done'
+                                    status: 'done' as const
                                 }
                             };
                             // Auto-expand jika salah
@@ -556,66 +554,6 @@ Pertanyaan siswa: "${textToSubmit}"`;
             };
         }
     }, [finalScore, language]);
-
-    // Saran Belajar Menuju 100
-    const learningSuggestions = useMemo(() => {
-        const wrongItems: Question[] = [];
-        questions.forEach((q, i) => {
-            const res = gradingResults[i];
-            if (res && res.status === 'done' && !res.isCorrect) {
-                wrongItems.push(q);
-            }
-        });
-
-        if (wrongItems.length === 0) {
-            return {
-                title: "Semua Terkuasai Sempurna!",
-                status: "perfect" as const,
-                tips: [
-                    "Pertahankan pemahaman Anda terhadap seluruh indikator materi yang ada.",
-                    "Cobalah tipe ujian dengan tingkat kesulitan yang lebih tinggi jika tersedia.",
-                    "Latih kecepatan pengerjaan (pace) agar kian efisien saat ujian resmi."
-                ]
-            };
-        }
-
-        const suggestionsMap: Record<string, { indicator: string; questionExcerpt: string; hint: string }[]> = {};
-        wrongItems.forEach((q) => {
-            const cat = q.category || "Umum";
-            if (!suggestionsMap[cat]) {
-                suggestionsMap[cat] = [];
-            }
-            
-            let excerpt = q.question;
-            if (excerpt.length > 80) {
-                excerpt = excerpt.substring(0, 77) + "...";
-            }
-
-            let hint = "Tinjau kembali formula, grafik, atau teori pendukung terkait.";
-            if (q.type === 'multiple-choice') {
-                hint = "Pelajari kembali perbedaan konseptual antar pilihan jawaban dan eliminasi opsi yang tidak logis.";
-            } else if (q.question.toLowerCase().includes('hitung') || q.question.toLowerCase().includes('cari') || q.question.toLowerCase().includes('berapa')) {
-                hint = "Latih penulisan langkah demi langkah penyelesaian matematis dan cek kembali ketelitian perhitungan aritmatika.";
-            } else if (q.question.toLowerCase().includes('jelaskan') || q.question.toLowerCase().includes('sebutkan') || q.question.toLowerCase().includes('analisis')) {
-                hint = "Fokus pada penguasaan definisi inti, hubungan kausalitas, dan kata kunci esensial dalam penjelasan teori Anda.";
-            }
-
-            suggestionsMap[cat].push({
-                indicator: q.indicator || "Pemahaman materi teoretis dan praktis",
-                questionExcerpt: excerpt,
-                hint: hint
-            });
-        });
-
-        return {
-            title: "Saran Pembelajaran Detail menuju Target 100",
-            status: "improve" as const,
-            categories: Object.entries(suggestionsMap).map(([title, items]) => ({
-                title,
-                items
-            }))
-        };
-    }, [questions, gradingResults]);
 
     // Data pertanyaan yang difilter dan dicari
     const filteredQuestions = useMemo(() => {
@@ -1109,10 +1047,8 @@ Pertanyaan siswa: "${textToSubmit}"`;
                                         {/* LaTeX Table Area if any */}
                                         {q.latexTable && q.latexTable !== 'null' && (
                                             <div className="mt-4 p-3 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800">
-                                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-2 text-center">Tabel Data (LaTeX)</span>
-                                                <div className="overflow-x-auto py-2 flex justify-center text-center text-sm md:text-base">
-                                                    <MathJaxComponent content={q.latexTable.startsWith('$$') ? q.latexTable : `$$ ${q.latexTable} $$`} />
-                                                </div>
+                                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-2 text-center">Tabel Data</span>
+                                                <LatexTableRenderer latexCode={q.latexTable} />
                                             </div>
                                         )}
                                     </div>

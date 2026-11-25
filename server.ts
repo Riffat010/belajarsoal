@@ -140,9 +140,10 @@ const getGeminiKeys = (): string[] => {
     return Array.from(new Set(candidates));
 };
 
-const createGenAIClient = (apiKey: string) => {
+const createGenAIClient = (apiKey: string, apiVersion: string = 'v1beta') => {
     return new GoogleGenAI({
         apiKey,
+        apiVersion,
         httpOptions: {
             headers: {
                 'User-Agent': 'aistudio-build',
@@ -165,40 +166,89 @@ const resolveThinkingLevel = (level?: string): ThinkingLevel => {
     }
 };
 
+const isNotFoundError = (e: any): boolean => {
+    const errMsg = e?.message || '';
+    return e?.status === 404 || errMsg.includes('404') || errMsg.includes('NOT_FOUND');
+};
+
 const generateContentWithRetry = async (params: any, customModels?: string[]) => {
     const keys = getGeminiKeys();
     if (keys.length === 0) {
         throw new Error("Gemini API Key is not set in environment variables");
     }
 
-    const models = customModels || ['gemini-4-hydrogen'];
+    const baseModels = customModels || ['gemini-4-hydrogen'];
     let lastError: any = null;
 
-    for (let keyIdx = 0; keyIdx < keys.length; keyIdx++) {
-        const ai = createGenAIClient(keys[keyIdx]);
+    const tryModelAcrossKeys = async (model: string) => {
+        const effectiveConfig = { ...(params.config || {}) };
+        if (model === 'gemini-4-hydrogen') {
+            effectiveConfig.thinkingConfig = {
+                ...(effectiveConfig.thinkingConfig || {}),
+                thinkingLevel: ThinkingLevel.MEDIUM,
+            };
+        } else if (model === 'gemini-3.1-pro-preview') {
+            effectiveConfig.thinkingConfig = {
+                ...(effectiveConfig.thinkingConfig || {}),
+                thinkingLevel: ThinkingLevel.HIGH,
+            };
+        }
 
-        for (const model of models) {
-            for (let attempt = 0; attempt < 2; attempt++) {
-                try {
-                    return await ai.models.generateContent({
-                        ...params,
-                        model,
-                    });
-                } catch (e: any) {
-                    lastError = e;
-                    const errMsg = e?.message || '';
-                    if (e?.status === 503 || errMsg.includes('503') || errMsg.includes('UNAVAILABLE') || errMsg.includes('high demand') || errMsg.includes('404') || errMsg.includes('NOT_FOUND')) {
-                        await new Promise(r => setTimeout(r, 800 * (attempt + 1)));
-                        continue;
+        const apiVersions = ['v1beta', 'v1'];
+
+        for (let keyIdx = 0; keyIdx < keys.length; keyIdx++) {
+            for (const apiVersion of apiVersions) {
+                const ai = createGenAIClient(keys[keyIdx], apiVersion);
+                let tryNextApiVersion = false;
+
+                for (let attempt = 0; attempt < 2; attempt++) {
+                    try {
+                        return await ai.models.generateContent({
+                            ...params,
+                            config: effectiveConfig,
+                            model,
+                        });
+                    } catch (e: any) {
+                        lastError = e;
+                        const errMsg = e?.message || '';
+                        if (isNotFoundError(e)) {
+                            console.warn(`[Gemini] Model ${model} (${apiVersion}) returned 404 NOT_FOUND.`);
+                            tryNextApiVersion = true;
+                            break;
+                        }
+                        if (e?.status === 503 || errMsg.includes('503') || errMsg.includes('UNAVAILABLE') || errMsg.includes('high demand')) {
+                            await new Promise(r => setTimeout(r, 800 * (attempt + 1)));
+                            continue;
+                        }
+                        tryNextApiVersion = false;
+                        break;
                     }
+                }
+
+                if (!tryNextApiVersion) {
                     break;
                 }
             }
+
+            if (keyIdx < keys.length - 1) {
+                console.warn(`[Gemini Failover] Key #${keyIdx + 1} gagal untuk ${model}, beralih ke key cadangan #${keyIdx + 2}...`);
+            }
         }
 
-        if (keyIdx < keys.length - 1) {
-            console.warn(`[Gemini Failover] Key #${keyIdx + 1} gagal, beralih ke key cadangan #${keyIdx + 2}...`);
-        }
+        return null;
+    };
+
+    for (const model of baseModels) {
+        const res = await tryModelAcrossKeys(model);
+        if (res) return res;
+    }
+
+    // If a preview model (like gemini-3.1-pro-preview) returned 404 NOT_FOUND on all API versions & keys,
+    // fall back to active model gemini-4-hydrogen so generation does not stall on 404.
+    if (baseModels.includes('gemini-3.1-pro-preview') && !baseModels.includes('gemini-4-hydrogen') && isNotFoundError(lastError)) {
+        console.warn('[Gemini] gemini-3.1-pro-preview tidak tersedia (404), beralih ke model aktif gemini-4-hydrogen...');
+        const fallbackRes = await tryModelAcrossKeys('gemini-4-hydrogen');
+        if (fallbackRes) return fallbackRes;
     }
 
     throw lastError;
@@ -209,7 +259,12 @@ app.post('/api/gemini/chat', async (req, res) => {
         const { prompt, messages, model, thinkingLevel } = req.body;
         const targetModel = model || 'gemini-4-hydrogen';
         const contents = messages && Array.isArray(messages) ? messages : prompt;
-        const resolvedThinkingLevel = resolveThinkingLevel(thinkingLevel);
+        const resolvedThinkingLevel =
+            targetModel === 'gemini-4-hydrogen'
+                ? ThinkingLevel.MEDIUM
+                : targetModel === 'gemini-3.1-pro-preview'
+                    ? ThinkingLevel.HIGH
+                    : resolveThinkingLevel(thinkingLevel);
 
         const response = await generateContentWithRetry(
             {
@@ -222,38 +277,64 @@ app.post('/api/gemini/chat', async (req, res) => {
             },
             [targetModel]
         );
-        res.json({ choices: [{ message: { content: response.text } }] });
+        const text = response.text;
+        if (!text || !text.trim()) {
+            throw new Error(`Model ${targetModel} returned an empty response`);
+        }
+        res.json({ choices: [{ message: { content: text } }] });
     } catch (e: any) {
         console.error("Gemini Chat Error:", e);
         res.status(500).send(e.message || 'Error generating chat response');
     }
 });
 
-const NVIDIA_API_KEY = process.env.NVIDIA_API_KEY || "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";
+const NVIDIA_ALLOWED_MODELS = new Set(['moonshotai/kimi-k3.1-pro']);
+const ALLOWED_REASONING_EFFORTS = new Set(['low', 'medium', 'high']);
 
 app.post('/api/chat', async (req, res) => {
     try {
-        const { prompt, model, max_tokens, reasoning_budget, enable_thinking } = req.body;
-        const invokeUrl = "https://integrate.api.nvidia.com/v1/chat/completions";
+        const nvidiaApiKey = (process.env.NVIDIA_API_KEY || '').trim();
+        if (!nvidiaApiKey) {
+            return res.status(500).json({ error: 'NVIDIA_API_KEY is not configured in server environment variables.' });
+        }
+
+        const { prompt, messages, model, max_tokens, seed, reasoning_effort } = req.body || {};
+        const resolvedMessages = Array.isArray(messages) && messages.length > 0
+            ? messages
+            : (typeof prompt === 'string' && prompt.trim().length > 0
+                ? [{ role: 'user', content: prompt }]
+                : null);
+
+        if (!resolvedMessages) {
+            return res.status(400).json({ error: 'prompt or messages is required.' });
+        }
+
+        const resolvedModel = typeof model === 'string' && NVIDIA_ALLOWED_MODELS.has(model)
+            ? model
+            : 'moonshotai/kimi-k3.1-pro';
+        const parsedMaxTokens = typeof max_tokens === 'number' && Number.isFinite(max_tokens)
+            ? Math.min(16384, Math.max(256, Math.floor(max_tokens)))
+            : 16384;
+        const resolvedSeed = typeof seed === 'number' && Number.isFinite(seed) ? Math.floor(seed) : 0;
+        const resolvedReasoningEffort = typeof reasoning_effort === 'string' && ALLOWED_REASONING_EFFORTS.has(reasoning_effort.toLowerCase())
+            ? reasoning_effort.toLowerCase()
+            : 'high';
+
+        const invokeUrl = 'https://integrate.api.nvidia.com/v1/chat/completions';
         const response = await fetch(invokeUrl, {
-            method: "POST",
+            method: 'POST',
             headers: {
-                "Content-Type": "application/json",
-                "Authorization": `Bearer ${NVIDIA_API_KEY}`
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'Authorization': `Bearer ${nvidiaApiKey}`
             },
             body: JSON.stringify({
-                model: model || "deepseek-ai/deepseek-v4-pro",
-                messages: [{ role: "user", content: prompt }],
-                max_tokens: max_tokens || 4096,
-                temperature: 0.6,
-                top_p: 0.7,
+                messages: resolvedMessages,
+                model: resolvedModel,
+                max_tokens: parsedMaxTokens,
+                seed: resolvedSeed,
                 stream: false,
-                extra_body: {
-                    chat_template_kwargs: {
-                        enable_thinking: enable_thinking ?? true
-                    },
-                    reasoning_budget: reasoning_budget || 16384
-                }
+                reasoning_effort: resolvedReasoningEffort
             })
         });
 
@@ -265,7 +346,7 @@ app.post('/api/chat', async (req, res) => {
         const data = await response.json();
         res.json(data);
     } catch (e: any) {
-        console.error("NVIDIA Proxy Error:", e);
+        console.error("NVIDIA Proxy Error:", e?.message || 'Unknown error');
         res.status(500).json({ error: e?.message || 'Error proxying to NVIDIA' });
     }
 });

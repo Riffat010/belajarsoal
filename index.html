@@ -264,6 +264,17 @@
       inlineMath: [['$', '$'], ['\\(', '\\)']],
       displayMath: [['$$', '$$'], ['\\[', '\\]']],
       processEscapes: true,
+      environments: {
+        tabular: ['\\begin{array}{#1}', '\\end{array}', 1],
+        'tabular*': ['\\begin{array}{#2}', '\\end{array}', 2],
+        tabularx: ['\\begin{array}{#2}', '\\end{array}', 2],
+        center: ['\\begin{array}{c}', '\\end{array}', 0],
+        flushleft: ['\\begin{array}{l}', '\\end{array}', 0],
+        flushright: ['\\begin{array}{r}', '\\end{array}', 0],
+        table: ['', '', 0],
+        figure: ['', '', 0],
+        minipage: ['', '', 1],
+      }
     },
     // Prevent MathJax from running automatically. We will control it manually from React.
     startup: {

@@ -5,6 +5,7 @@ import ImageModal from './ImageModal';
 import MathJaxComponent from './MathJaxComponent';
 import ConfirmationModal from './ConfirmationModal';
 import CanvasAnswer from './CanvasAnswer';
+import LatexTableRenderer from './LatexTableRenderer';
 import { exportQuestionsToLatexZip } from '../services/latexExportService';
 import { 
     Play, 
@@ -103,7 +104,8 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
         setIsLatexModalOpen(false);
         setIsDownloadingLatex(true);
         try {
-            await exportQuestionsToLatexZip(questions, userData, { ...startData, language }, `Soal_Ujian.pdf`, customSubjectName);
+            const effectiveUserData: UserData = userData || { name: 'Siswa', level: 'SMA / SMK / MA' };
+            await exportQuestionsToLatexZip(questions, effectiveUserData, { ...startData, mode: startData?.mode || mode, language, userData: effectiveUserData }, `Soal_Ujian.pdf`, customSubjectName);
         } catch (error: any) {
             console.error("Gagal mengunduh berkas LaTeX:", error);
             alert("Gagal mengekspor PDF: " + (error.message || error));
@@ -323,7 +325,7 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
 
                 <div className="flex flex-col gap-4">
                     {/* 1. Shared Wacana / Reference */}
-                    {activeReference && (
+                    {activeReference && activeReference.content && (
                         <div className="w-full">
                             {activeReference.type === 'text' && (
                                 <div className="prose dark:prose-invert max-w-none text-slate-800 dark:text-slate-200 font-serif leading-relaxed text-sm sm:text-base">
@@ -331,11 +333,7 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                                 </div>
                             )}
                             {activeReference.type === 'table' && (
-                                <div className="overflow-x-auto py-2 flex justify-center text-center">
-                                    <div className="max-w-full mathjax-table text-sm sm:text-base">
-                                        <MathJaxComponent content={activeReference.content.startsWith('$$') ? activeReference.content : `$$ ${activeReference.content} $$`} />
-                                    </div>
-                                </div>
+                                <LatexTableRenderer latexCode={activeReference.content} />
                             )}
                             {(activeReference.type === 'diagram' || activeReference.type === 'image') && (
                                 <div className="flex flex-col items-center">
@@ -392,13 +390,7 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
 
                     {/* 3. Question LaTeX Table */}
                     {currentQuestion.latexTable && currentQuestion.latexTable !== 'null' && (
-                        <div className="w-full overflow-x-auto py-2 flex justify-center text-center">
-                            <div className="max-w-full mathjax-table text-sm sm:text-base">
-                                <MathJaxComponent 
-                                    content={currentQuestion.latexTable.startsWith('$$') ? currentQuestion.latexTable : `$$ ${currentQuestion.latexTable} $$`} 
-                                />
-                            </div>
-                        </div>
+                        <LatexTableRenderer latexCode={currentQuestion.latexTable} />
                     )}
                 </div>
             </div>
