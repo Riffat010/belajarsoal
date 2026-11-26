@@ -604,8 +604,11 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                         {currentQuestion.type === 'multiple-choice' ? (
                             <div className="flex flex-col gap-3">
                                 {currentQuestion.choices?.map((choice, i) => {
-                                    const optionLetter = String.fromCharCode(97 + i); // a, b, c, d, e
+                                    const optionLetter = String.fromCharCode(65 + i); // A, B, C, D, E
                                     const isSelected = userAnswers[currentQuestionIndex] === choice;
+                                    const displayChoice = choice
+                                        .replace(/^\s*(?:\*\*|__)?(?:\\textbf\{)?(?:\([A-Ea-e]\)|[A-Ea-e][\.\)])(?:\})?(?:\*\*|__)?(?:\s+|(?=\$|\())/, '')
+                                        .trim();
 
                                     return (
                                         <label 
@@ -622,7 +625,7 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                                                         ? 'border-blue-600 bg-blue-600 text-white dark:border-blue-500 dark:bg-blue-500' 
                                                         : 'border-slate-300 bg-transparent text-slate-600 dark:text-slate-300 group-hover:border-blue-500'
                                                 }`}>
-                                                    {optionLetter}.
+                                                    {optionLetter}
                                                 </div>
                                                 <input 
                                                     type="radio" 
@@ -635,7 +638,7 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                                                 />
                                             </div>
                                             <div className={`text-base text-slate-800 dark:text-slate-200 w-full overflow-x-auto ${isCurrentQuestionArabic ? 'text-right dir-rtl arabic-text' : 'text-left'}`}>
-                                                <MathJaxComponent content={choice} />
+                                                <MathJaxComponent content={displayChoice || choice} />
                                             </div>
                                         </label>
                                     );
