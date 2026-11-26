@@ -602,43 +602,188 @@ export const exportQuestionsToLatexZip = async (
 
     latexCode += `\\end{document}`;
 
-    // Kirim permintaan kompilasi PDF ke server Express backend kita
-    const response = await fetch('/api/compile-latex', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'x-security-token': getActiveSessionToken() || '',
-        },
-        body: JSON.stringify({
-            latexCode,
-            images,
-        }),
-    });
+    let pdfBlob: Blob | null = null;
+    let backendError = '';
 
-    let data: any = null;
-    const contentType = response.headers.get('content-type') || '';
-    if (contentType.includes('application/json')) {
-        data = await response.json();
-    } else {
-        const rawText = await response.text();
-        throw new Error(rawText.slice(0, 300) || `HTTP ${response.status} saat kompilasi PDF`);
+    // 1. Kirim permintaan kompilasi PDF ke server Express/Vercel backend kita
+    try {
+        const response = await fetch('/api/compile-latex', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'x-security-token': getActiveSessionToken() || '',
+            },
+            body: JSON.stringify({
+                latexCode,
+                images,
+            }),
+        });
+
+        const contentType = response.headers.get('content-type') || '';
+        if (response.ok && contentType.includes('application/json')) {
+            const data = await response.json();
+            if (data.success && data.pdfBase64) {
+                pdfBlob = new Blob(
+                    [new Uint8Array(atob(data.pdfBase64).split('').map((c) => c.charCodeAt(0)))],
+                    { type: 'application/pdf' }
+                );
+            } else {
+                backendError = data.error || 'Gagal generate PDF via backend';
+            }
+        } else {
+            const rawText = await response.text();
+            backendError = rawText.slice(0, 200) || `HTTP ${response.status} saat kompilasi PDF`;
+        }
+    } catch (err: any) {
+        backendError = err?.message || 'Gagal menghubungi server kompilasi PDF';
     }
 
-    if (data.success && data.pdfBase64) {
-        const pdfBlob = new Blob(
-            [new Uint8Array(atob(data.pdfBase64).split('').map((c) => c.charCodeAt(0)))],
-            { type: 'application/pdf' }
-        );
+    // 2. Fallback otomatis langsung ke cloud LaTeX compiler (mengatasi limit payload 4.5MB / timeout serverless Vercel)
+    if (!pdfBlob) {
+        console.warn('[PDF Export] Backend compile gagal, mencoba fallback langsung ke cloud LaTeX:', backendError);
+        const resources: any[] = [{ main: true, content: latexCode }];
+        for (const img of images) {
+            const rawB64 = img.data.includes('base64,') ? img.data.split('base64,')[1] : '';
+            if (rawB64) {
+                resources.push({ path: img.filename, file: rawB64 });
+            }
+        }
+
+        const cloudResp = await fetch('https://latex.ytotech.com/builds/sync', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ compiler: 'pdflatex', resources }),
+        });
+
+        if (cloudResp.ok) {
+            const buf = await cloudResp.arrayBuffer();
+            const header = new TextDecoder('ascii').decode(new Uint8Array(buf.slice(0, 5)));
+            if (header === '%PDF-') {
+                pdfBlob = new Blob([buf], { type: 'application/pdf' });
+            }
+        }
+    }
+
+    if (pdfBlob) {
         const url = URL.createObjectURL(pdfBlob);
         const link = document.createElement('a');
         link.href = url;
-        const sanitizedSubject = rawSubject.replace(/[/\\?%*:|"<>]/g, '_').trim() || (isEn ? 'Exam_Subject' : 'Mata_Pelajaran');
+        const sanitizedSubject =
+            rawSubject.replace(/[/\\?%*:|"<>]/g, '_').trim() || (isEn ? 'Exam_Subject' : 'Mata_Pelajaran');
         link.download = `${sanitizedSubject}.pdf`;
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
         URL.revokeObjectURL(url);
     } else {
-        throw new Error(data.error || 'Gagal generate PDF via backend');
+        throw new Error(backendError || 'Gagal generate PDF');
     }
 };
+
+/**
+ * Renders page 1 of a standalone TikZ PDF (base64 or Uint8Array) to a crisp PNG data URL using PDF.js.
+ */
+async function renderStandalonePdfToPng(pdfBytes: Uint8Array): Promise<string | null> {
+    const pdfjsLib = (window as any).pdfjsLib;
+    if (!pdfjsLib || typeof pdfjsLib.getDocument !== 'function') {
+        return null;
+    }
+
+    const loadingTask = pdfjsLib.getDocument({ data: pdfBytes });
+    const pdf = await loadingTask.promise;
+    const page = await pdf.getPage(1);
+    const viewport = page.getViewport({ scale: 2.5 });
+
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    await page.render({ canvasContext: ctx, viewport }).promise;
+    return canvas.toDataURL('image/png');
+}
+
+/**
+ * Compiles raw TikZ code to a PNG data URL (supports local SVG via /api/compile-tikz,
+ * Vercel serverless PDF via /api/compile-tikz, and direct browser cloud LaTeX fallback).
+ */
+export async function compileTikzToPngDataUrl(
+    tikzCode: string,
+    svgToPngFn?: (svg: string) => Promise<string>
+): Promise<string | null> {
+    if (!tikzCode || !tikzCode.includes('\\begin{tikzpicture}')) return null;
+
+    const cleanTikz = cleanTikzCode(tikzCode);
+    const convertSvg = async (svgStr: string): Promise<string> => {
+        if (svgToPngFn) return svgToPngFn(svgStr);
+        const svgDataUri = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svgStr)))}`;
+        return convertImageSrcToPngBase64(svgDataUri);
+    };
+
+    // 1. Try backend /api/compile-tikz
+    try {
+        const resp = await fetch('/api/compile-tikz', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ tikzCode: cleanTikz }),
+        });
+
+        if (resp.ok) {
+            const ct = resp.headers.get('content-type') || '';
+            if (ct.includes('application/json')) {
+                const tikzRes = await resp.json();
+                if (tikzRes.success && tikzRes.svg) {
+                    return await convertSvg(tikzRes.svg);
+                }
+                if (tikzRes.success && tikzRes.pdfBase64) {
+                    const bytes = new Uint8Array(atob(tikzRes.pdfBase64).split('').map((c) => c.charCodeAt(0)));
+                    const png = await renderStandalonePdfToPng(bytes);
+                    if (png) return png;
+                }
+            }
+        }
+    } catch (err) {
+        console.warn('[TikZ] /api/compile-tikz gagal, mencoba cloud fallback:', err);
+    }
+
+    // 2. Direct browser fallback to cloud LaTeX compiler (for Vercel limits/timeouts)
+    try {
+        const fullTex = cleanTikz.includes('\\documentclass')
+            ? cleanTikz
+            : `\\documentclass[tikz,border=4pt]{standalone}
+\\usepackage{tikz}
+\\usepackage{pgfplots}
+\\usepackage{amsmath}
+\\usepackage{amssymb}
+\\pgfplotsset{compat=1.18}
+\\begin{document}
+${cleanTikz}
+\\end{document}`;
+
+        const cloudResp = await fetch('https://latex.ytotech.com/builds/sync', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                compiler: 'pdflatex',
+                resources: [{ main: true, content: fullTex }],
+            }),
+        });
+
+        if (cloudResp.ok) {
+            const buf = new Uint8Array(await cloudResp.arrayBuffer());
+            const header = new TextDecoder('ascii').decode(buf.slice(0, 5));
+            if (header === '%PDF-') {
+                return await renderStandalonePdfToPng(buf);
+            }
+        }
+    } catch (cloudErr) {
+        console.warn('[TikZ] Cloud fallback gagal:', cloudErr);
+    }
+
+    return null;
+}
+

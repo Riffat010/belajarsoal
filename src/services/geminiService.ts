@@ -1,5 +1,6 @@
 import { Question, Quote, AutoSaveDraft, UserData } from '../types';
 import { autoFormatMathInText } from '../utils/mathUtils';
+import { compileTikzToPngDataUrl } from './latexExportService';
 
 // All AI model requests are securely routed via backend Express proxy endpoints (/api/gemini/chat and /api/chat)
 
@@ -433,22 +434,9 @@ CRITICAL RULES FOR MATEMATIKA & FISIKA TIKZ:
             throw new Error("AI did not return valid TikZ code.");
         }
 
-        // Call /api/compile-tikz to convert TikZ to SVG & PNG Base64 for CBT Screen display & Word Export
-        const resp = await fetch('/api/compile-tikz', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ tikzCode })
-        });
-
-        if (resp.ok) {
-            const data = await resp.json();
-            if (data.success && data.svg) {
-                const imageBase64 = await svgToPngBase64(data.svg);
-                return { tikzCode, imageBase64 };
-            }
-        }
-
-        return { tikzCode, imageBase64: '' };
+        // Compile TikZ to PNG Base64 (supports local SVG, Vercel serverless PDF, and cloud fallback)
+        const imageBase64 = (await compileTikzToPngDataUrl(tikzCode, svgToPngBase64)) || '';
+        return { tikzCode, imageBase64 };
     } catch (e) {
         console.error("AI TikZ Generator failed:", e);
         return null;

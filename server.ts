@@ -419,18 +419,180 @@ Reply in JSON with this schema: { "isAuthentic": boolean, "name": string, "reaso
 });
 
 
-app.post('/api/compile-tikz', async (req, res) => {
+interface PreparedLatexImage {
+    filename: string;
+    rawBase64: string;
+    buffer: Buffer;
+}
+
+function prepareLatexAndImages(
+    latexCode: string,
+    images?: any[]
+): { finalLatexCode: string; validImages: PreparedLatexImage[] } {
+    let finalLatexCode = latexCode;
+    const validImages: PreparedLatexImage[] = [];
+
+    if (Array.isArray(images) && images.length > 0) {
+        images.forEach((img: any) => {
+            if (!img?.filename || typeof img?.data !== 'string') return;
+            const safeFilename = path.basename(String(img.filename));
+            const base64Match = img.data.match(/^data:image\/(?:png|jpeg|jpg|svg\+xml|svg);base64,(.+)$/i);
+            const rawBase64 = base64Match
+                ? base64Match[1]
+                : img.data.includes('base64,')
+                    ? img.data.split('base64,')[1]
+                    : '';
+
+            if (!rawBase64) {
+                finalLatexCode = finalLatexCode.replace(
+                    new RegExp(`\\\\includegraphics(?:\\[[^\\]]*\\])?\\{${safeFilename.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\}`, 'g'),
+                    ''
+                );
+                return;
+            }
+
+            const buf = Buffer.from(rawBase64, 'base64');
+            if (buf.length > 16) {
+                validImages.push({ filename: safeFilename, rawBase64, buffer: buf });
+            } else {
+                finalLatexCode = finalLatexCode.replace(
+                    new RegExp(`\\\\includegraphics(?:\\[[^\\]]*\\])?\\{${safeFilename.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\}`, 'g'),
+                    ''
+                );
+            }
+        });
+    }
+
+    return { finalLatexCode, validImages };
+}
+
+async function hasLocalBinary(cmd: string): Promise<boolean> {
+    if (process.env.VERCEL) return false;
     try {
-        const { tikzCode } = req.body;
-        if (!tikzCode) {
-            return res.status(400).json({ error: 'tikzCode wajib diisi' });
+        await execAsync(`which ${cmd}`);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+async function compileViaYtoTech(
+    latexCode: string,
+    validImages: PreparedLatexImage[],
+    timeoutMs: number = 30000
+): Promise<Buffer> {
+    const resources: any[] = [{ main: true, content: latexCode }];
+    for (const img of validImages) {
+        resources.push({ path: img.filename, file: img.rawBase64 });
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+        const resp = await fetch('https://latex.ytotech.com/builds/sync', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ compiler: 'pdflatex', resources }),
+            signal: controller.signal,
+        });
+
+        const arrayBuf = await resp.arrayBuffer();
+        const buf = Buffer.from(arrayBuf);
+        if (resp.ok && buf.length > 100 && buf.subarray(0, 5).toString('ascii') === '%PDF-') {
+            return buf;
         }
 
-        const tempId = Date.now().toString() + Math.random().toString(36).substring(7);
-        const tempDir = path.join('/tmp', tempId);
-        fs.mkdirSync(tempDir, { recursive: true });
+        let errMsg = `HTTP ${resp.status}`;
+        try {
+            const parsed = JSON.parse(buf.toString('utf8'));
+            errMsg = parsed?.logs || parsed?.error || errMsg;
+        } catch {
+            errMsg = buf.toString('utf8').slice(0, 400) || errMsg;
+        }
+        throw new Error(`YtoTech LaTeX error: ${String(errMsg).slice(0, 400)}`);
+    } finally {
+        clearTimeout(timer);
+    }
+}
 
-        let cleanTikz = tikzCode.replace(/```latex/g, '').replace(/```tikz/g, '').replace(/```/g, '').trim();
+async function compileViaTexLiveNet(
+    latexCode: string,
+    validImages: PreparedLatexImage[],
+    timeoutMs: number = 25000
+): Promise<Buffer> {
+    const form = new FormData();
+    form.append('filename[]', 'document.tex');
+    form.append('filecontents[]', latexCode);
+    for (const img of validImages) {
+        const mime = img.filename.toLowerCase().endsWith('.jpg') || img.filename.toLowerCase().endsWith('.jpeg')
+            ? 'image/jpeg'
+            : 'image/png';
+        form.append('filename[]', img.filename);
+        form.append('filecontents[]', new Blob([new Uint8Array(img.buffer)], { type: mime }), img.filename);
+    }
+    form.append('engine', 'pdflatex');
+    form.append('return', 'pdf');
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+        const resp = await fetch('https://texlive.net/cgi-bin/latexcgi', {
+            method: 'POST',
+            body: form,
+            redirect: 'follow',
+            signal: controller.signal,
+        });
+
+        const arrayBuf = await resp.arrayBuffer();
+        const buf = Buffer.from(arrayBuf);
+        if (resp.ok && buf.length > 100 && buf.subarray(0, 5).toString('ascii') === '%PDF-') {
+            return buf;
+        }
+
+        const logText = buf.toString('utf8');
+        const errLines = logText
+            .split('\n')
+            .filter((line) => line.startsWith('!') || line.startsWith('l.'))
+            .slice(0, 6)
+            .join('\n');
+        throw new Error(`TeXLive.net error: ${errLines || logText.slice(0, 300)}`);
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+async function compileViaCloudLatex(
+    latexCode: string,
+    validImages: PreparedLatexImage[] = []
+): Promise<Buffer> {
+    const errors: string[] = [];
+
+    try {
+        return await compileViaYtoTech(latexCode, validImages);
+    } catch (e: any) {
+        console.warn('[Cloud LaTeX] YtoTech failed, switching to TeXLive.net:', e?.message || e);
+        errors.push(e?.message || 'YtoTech failed');
+    }
+
+    try {
+        return await compileViaTexLiveNet(latexCode, validImages);
+    } catch (e: any) {
+        console.warn('[Cloud LaTeX] TeXLive.net failed:', e?.message || e);
+        errors.push(e?.message || 'TeXLive.net failed');
+    }
+
+    throw new Error(errors.join(' | '));
+}
+
+app.post('/api/compile-tikz', async (req, res) => {
+    let tempDir = '';
+    try {
+        const { tikzCode } = req.body || {};
+        if (!tikzCode || typeof tikzCode !== 'string') {
+            return res.status(400).json({ success: false, error: 'tikzCode wajib diisi' });
+        }
+
+        const cleanTikz = tikzCode.replace(/```latex/g, '').replace(/```tikz/g, '').replace(/```/g, '').trim();
         let fullTex = cleanTikz;
         if (!cleanTikz.includes('\\documentclass')) {
             fullTex = `\\documentclass[tikz,border=4pt]{standalone}
@@ -444,53 +606,46 @@ ${cleanTikz}
 \\end{document}`;
         }
 
-        fs.writeFileSync(path.join(tempDir, 'tikz_doc.tex'), fullTex);
+        // Fast local path when latex + dvisvgm are installed (non-Vercel)
+        const canCompileLocally = (await hasLocalBinary('latex')) && (await hasLocalBinary('dvisvgm'));
+        if (canCompileLocally) {
+            const tempId = Date.now().toString() + Math.random().toString(36).substring(7);
+            tempDir = path.join('/tmp', tempId);
+            fs.mkdirSync(tempDir, { recursive: true });
+            fs.writeFileSync(path.join(tempDir, 'tikz_doc.tex'), fullTex, 'utf8');
 
-        // Compile latex to DVI
-        await execAsync('latex -interaction=nonstopmode tikz_doc.tex', { cwd: tempDir });
-        
-        // Convert DVI to SVG using dvisvgm
-        await execAsync('dvisvgm tikz_doc.dvi -n -o output.svg', { cwd: tempDir });
-
-        const svgPath = path.join(tempDir, 'output.svg');
-        if (fs.existsSync(svgPath)) {
-            const svgContent = fs.readFileSync(svgPath, 'utf8');
-            res.json({ success: true, svg: svgContent });
-        } else {
-            res.status(500).json({ success: false, error: 'Gagal menghasilkan SVG dari TikZ' });
-        }
-
-        fs.rmSync(tempDir, { recursive: true, force: true });
-    } catch (e: any) {
-        console.error('Kompilasi TikZ Error:', e);
-        res.status(500).json({ success: false, error: e.message || 'Error mengompilasi TikZ' });
-    }
-});
-
-async function ensurePdflatexAvailable(): Promise<boolean> {
-    try {
-        await execAsync('which pdflatex');
-        return true;
-    } catch {
-        // Wait briefly if postinstall apt-get is still finishing TeX Live installation
-        for (let i = 0; i < 12; i++) {
-            await new Promise((r) => setTimeout(r, 3000));
             try {
-                await execAsync('which pdflatex');
-                return true;
-            } catch {
-                // Check if apt-get/dpkg is still running; if not, stop waiting
-                try {
-                    const { stdout } = await execAsync('pgrep -x apt-get || pgrep -x dpkg || true');
-                    if (!stdout.trim()) break;
-                } catch {
-                    break;
+                await execAsync('latex -interaction=nonstopmode tikz_doc.tex', { cwd: tempDir, timeout: 30000, maxBuffer: 10 * 1024 * 1024 });
+                await execAsync('dvisvgm tikz_doc.dvi -n -o output.svg', { cwd: tempDir, timeout: 30000, maxBuffer: 10 * 1024 * 1024 });
+                const svgPath = path.join(tempDir, 'output.svg');
+                if (fs.existsSync(svgPath)) {
+                    const svgContent = fs.readFileSync(svgPath, 'utf8');
+                    return res.json({ success: true, svg: svgContent });
                 }
+            } catch (localErr: any) {
+                console.warn('Local TikZ compile failed, falling back to cloud compiler:', localErr?.message?.slice(0, 200));
             }
         }
-        return false;
+
+        // Serverless / Vercel cloud path: compile standalone TikZ to PDF -> client renders crisp PNG via PDF.js
+        const pdfBuffer = await compileViaCloudLatex(fullTex, []);
+        return res.json({
+            success: true,
+            pdfBase64: pdfBuffer.toString('base64'),
+        });
+    } catch (e: any) {
+        console.error('Kompilasi TikZ Error:', e);
+        return res.status(500).json({ success: false, error: e?.message || 'Error mengompilasi TikZ' });
+    } finally {
+        if (tempDir) {
+            try {
+                fs.rmSync(tempDir, { recursive: true, force: true });
+            } catch {
+                // ignore
+            }
+        }
     }
-}
+});
 
 app.post('/api/compile-latex', async (req, res) => {
     let tempDir = '';
@@ -500,93 +655,59 @@ app.post('/api/compile-latex', async (req, res) => {
             return res.status(400).json({ success: false, error: 'Kode LaTeX tidak valid atau kosong.' });
         }
 
-        const hasPdflatex = await ensurePdflatexAvailable();
-        if (!hasPdflatex) {
-            return res.status(503).json({
-                success: false,
-                error: 'Kompiler pdflatex sedang disiapkan oleh server. Silakan coba ekspor PDF kembali beberapa saat lagi.'
-            });
-        }
+        const { finalLatexCode, validImages } = prepareLatexAndImages(latexCode, images);
 
-        // Buat folder temporary unik
-        const tempId = Date.now().toString() + Math.random().toString(36).substring(7);
-        tempDir = path.join('/tmp', tempId);
-        fs.mkdirSync(tempDir, { recursive: true });
+        // 1. Local pdflatex path (AI Studio / Linux server where TeX Live is installed)
+        const hasLocalPdflatex = await hasLocalBinary('pdflatex');
+        if (hasLocalPdflatex) {
+            const tempId = Date.now().toString() + Math.random().toString(36).substring(7);
+            tempDir = path.join('/tmp', tempId);
+            fs.mkdirSync(tempDir, { recursive: true });
 
-        // Tulis gambar valid
-        let finalLatexCode = latexCode;
-        if (Array.isArray(images) && images.length > 0) {
-            images.forEach((img: any) => {
-                if (!img?.filename || typeof img?.data !== 'string') return;
-                const safeFilename = path.basename(String(img.filename));
-                const base64Match = img.data.match(/^data:image\/(?:png|jpeg|jpg|svg\+xml|svg);base64,(.+)$/i);
-                const rawBase64 = base64Match ? base64Match[1] : (img.data.includes('base64,') ? img.data.split('base64,')[1] : '');
-                if (!rawBase64) {
-                    // Strip invalid includegraphics line to prevent pdflatex crash
-                    finalLatexCode = finalLatexCode.replace(new RegExp(`\\\\includegraphics(?:\\[[^\\]]*\\])?\\{${safeFilename.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\}`, 'g'), '');
-                    return;
+            for (const img of validImages) {
+                fs.writeFileSync(path.join(tempDir, img.filename), img.buffer);
+            }
+            fs.writeFileSync(path.join(tempDir, 'main.tex'), finalLatexCode, 'utf8');
+
+            const execOpts = {
+                cwd: tempDir,
+                timeout: 90000,
+                maxBuffer: 20 * 1024 * 1024,
+            };
+
+            try {
+                await execAsync('pdflatex -interaction=nonstopmode -halt-on-error main.tex', execOpts);
+            } catch (firstErr: any) {
+                console.warn('pdflatex pass 1 warning, retrying nonstopmode:', firstErr?.message?.slice(0, 300));
+                try {
+                    await execAsync('pdflatex -interaction=nonstopmode main.tex', execOpts);
+                } catch (retryErr: any) {
+                    console.warn('pdflatex nonstopmode pass 1 warning:', retryErr?.message?.slice(0, 300));
                 }
-                const buf = Buffer.from(rawBase64, 'base64');
-                if (buf.length > 16) {
-                    fs.writeFileSync(path.join(tempDir, safeFilename), buf);
-                } else {
-                    finalLatexCode = finalLatexCode.replace(new RegExp(`\\\\includegraphics(?:\\[[^\\]]*\\])?\\{${safeFilename.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\}`, 'g'), '');
-                }
-            });
-        }
+            }
 
-        // Tulis main.tex
-        fs.writeFileSync(path.join(tempDir, 'main.tex'), finalLatexCode, 'utf8');
-
-        const execOpts = {
-            cwd: tempDir,
-            timeout: 90000,
-            maxBuffer: 20 * 1024 * 1024,
-        };
-
-        // Compile dengan pdflatex (jalankan 2x untuk reference resolution jika diperlukan)
-        try {
-            await execAsync('pdflatex -interaction=nonstopmode -halt-on-error main.tex', execOpts);
-        } catch (firstErr: any) {
-            // Fallback: run without -halt-on-error so minor recoverable LaTeX warnings still produce PDF
-            console.warn('pdflatex pass 1 warning, retrying nonstopmode:', firstErr?.message?.slice(0, 300));
             try {
                 await execAsync('pdflatex -interaction=nonstopmode main.tex', execOpts);
-            } catch (retryErr: any) {
-                console.warn('pdflatex nonstopmode pass 1 warning:', retryErr?.message?.slice(0, 300));
+            } catch (secondErr: any) {
+                console.warn('pdflatex pass 2 warning:', secondErr?.message?.slice(0, 300));
             }
-        }
 
-        try {
-            await execAsync('pdflatex -interaction=nonstopmode main.tex', execOpts);
-        } catch (secondErr: any) {
-            console.warn('pdflatex pass 2 warning:', secondErr?.message?.slice(0, 300));
-        }
-
-        const pdfPath = path.join(tempDir, 'main.pdf');
-
-        if (fs.existsSync(pdfPath) && fs.statSync(pdfPath).size > 0) {
-            const pdfBuffer = fs.readFileSync(pdfPath);
-            const pdfBase64 = pdfBuffer.toString('base64');
-            res.json({ success: true, pdfBase64 });
-        } else {
-            const logPath = path.join(tempDir, 'main.log');
-            let errorDetail = 'PDF tidak dihasilkan oleh pdflatex.';
-            if (fs.existsSync(logPath)) {
-                const logContent = fs.readFileSync(logPath, 'utf8');
-                const errorLines = logContent
-                    .split('\n')
-                    .filter((line) => line.startsWith('!') || line.startsWith('l.'))
-                    .slice(0, 8)
-                    .join('\n');
-                errorDetail = errorLines || logContent.slice(-1200);
+            const pdfPath = path.join(tempDir, 'main.pdf');
+            if (fs.existsSync(pdfPath) && fs.statSync(pdfPath).size > 0) {
+                const pdfBuffer = fs.readFileSync(pdfPath);
+                return res.json({ success: true, pdfBase64: pdfBuffer.toString('base64') });
             }
-            console.error('pdflatex compilation failed:', errorDetail);
-            res.status(500).json({ success: false, error: 'Gagal kompilasi LaTeX: ' + errorDetail });
+
+            // If local pdflatex failed to produce PDF, attempt cloud fallback before erroring
+            console.warn('Local pdflatex did not produce PDF, trying cloud LaTeX compiler...');
         }
+
+        // 2. Cloud LaTeX compiler path (Vercel Serverless & fallback)
+        const cloudPdfBuffer = await compileViaCloudLatex(finalLatexCode, validImages);
+        return res.json({ success: true, pdfBase64: cloudPdfBuffer.toString('base64') });
     } catch (error: any) {
         console.error('Kompilasi LaTeX Error:', error);
-        res.status(500).json({ success: false, error: error.message || 'Gagal mengompilasi LaTeX' });
+        return res.status(500).json({ success: false, error: error?.message || 'Gagal mengompilasi LaTeX' });
     } finally {
         if (tempDir) {
             try {

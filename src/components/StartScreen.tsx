@@ -8,6 +8,7 @@ import SecurityScannerModal from './SecurityScannerModal';
 import { isSessionActive, getRemainingSessionSeconds } from '../services/securityService';
 import { getAutoSaveDrafts, AUTO_SAVE_EVENT } from '../services/autoSaveService';
 import { autoFormatMathInText } from '../utils/mathUtils';
+import { compileTikzToPngDataUrl } from '../services/latexExportService';
 
 interface StartScreenProps {
     onStart: (data: StartData) => void;
@@ -220,17 +221,10 @@ const StartScreen: React.FC<StartScreenProps> = ({ onStart }) => {
                     }
                 } else if (!diagramData && tikzCode && tikzCode.includes('\\begin{tikzpicture}')) {
                     try {
-                        const resp = await fetch('/api/compile-tikz', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ tikzCode }),
-                        });
-                        if (resp.ok) {
-                            const tikzRes = await resp.json();
-                            if (tikzRes.success && tikzRes.svg) {
-                                diagramData = await svgToPngBase64(tikzRes.svg);
-                                graphicMode = 'tikz';
-                            }
+                        const compiledPng = await compileTikzToPngDataUrl(tikzCode, svgToPngBase64);
+                        if (compiledPng) {
+                            diagramData = compiledPng;
+                            graphicMode = 'tikz';
                         }
                     } catch (tikzErr) {
                         console.warn('Gagal mengompilasi tikzCode dari JSON input:', tikzErr);
