@@ -796,37 +796,49 @@ export async function compileTikzToPngDataUrl(
             return convertImageSrcToPngBase64(svgDataUri);
         };
 
-        // 1. Try backend /api/compile-tikz
-        try {
-            const resp = await fetch('/api/compile-tikz', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ tikzCode: payloadCode }),
-            });
+        // 1. Try backend /api/compile-tikz (with 1 automatic retry for transient serverless cold starts)
+        for (let attempt = 0; attempt < 2; attempt++) {
+            try {
+                const resp = await fetch('/api/compile-tikz', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ tikzCode: payloadCode }),
+                });
 
-            if (resp.ok) {
-                const ct = resp.headers.get('content-type') || '';
-                if (ct.includes('application/json')) {
-                    const tikzRes = await resp.json();
-                    if (tikzRes.success && tikzRes.svg) {
-                        const png = await convertSvg(tikzRes.svg);
-                        if (png) {
-                            tikzPngCache.set(cacheKey, png);
-                            return png;
+                if (resp.ok) {
+                    const ct = resp.headers.get('content-type') || '';
+                    if (ct.includes('application/json')) {
+                        const tikzRes = await resp.json();
+                        if (tikzRes.success && tikzRes.svg) {
+                            const png = await convertSvg(tikzRes.svg);
+                            if (png) {
+                                tikzPngCache.set(cacheKey, png);
+                                return png;
+                            }
+                        }
+                        if (tikzRes.success && tikzRes.pdfBase64) {
+                            const bytes = new Uint8Array(atob(tikzRes.pdfBase64).split('').map((c) => c.charCodeAt(0)));
+                            const png = await renderStandalonePdfToPng(bytes);
+                            if (png) {
+                                tikzPngCache.set(cacheKey, png);
+                                return png;
+                            }
                         }
                     }
-                    if (tikzRes.success && tikzRes.pdfBase64) {
-                        const bytes = new Uint8Array(atob(tikzRes.pdfBase64).split('').map((c) => c.charCodeAt(0)));
-                        const png = await renderStandalonePdfToPng(bytes);
-                        if (png) {
-                            tikzPngCache.set(cacheKey, png);
-                            return png;
-                        }
-                    }
+                    break;
                 }
+                if (attempt === 0 && resp.status >= 500) {
+                    await new Promise((r) => setTimeout(r, 700));
+                    continue;
+                }
+                break;
+            } catch (err) {
+                if (attempt === 0) {
+                    await new Promise((r) => setTimeout(r, 700));
+                    continue;
+                }
+                console.warn('[TikZ] /api/compile-tikz gagal, mencoba cloud fallback:', err);
             }
-        } catch (err) {
-            console.warn('[TikZ] /api/compile-tikz gagal, mencoba cloud fallback:', err);
         }
 
         // 2. Direct browser fallback to cloud LaTeX compiler (for Vercel limits/timeouts)
