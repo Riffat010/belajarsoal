@@ -2,7 +2,8 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { UserData, Question } from '../types';
 import MathJaxComponent from './MathJaxComponent';
 import LatexTableRenderer from './LatexTableRenderer';
-import { gradeHandwrittenAnswer, gradeEssayAnswer } from '../services/geminiService';
+import { gradeHandwrittenAnswer, gradeEssayAnswer, svgToPngBase64 } from '../services/geminiService';
+import { compileTikzToPngDataUrl, extractEmbeddedTikz, hasTikzEnvironment } from '../services/latexExportService';
 import { 
     CheckCircle2, 
     XCircle, 
@@ -66,6 +67,40 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
     const [chatInput, setChatInput] = useState("");
     const [isAiSending, setIsAiSending] = useState(false);
     const [aiInitiated, setAiInitiated] = useState(false);
+    const [compiledTikzMap, setCompiledTikzMap] = useState<Record<string, string>>({});
+
+    useEffect(() => {
+        let cancelled = false;
+        const codesToCompile = new Set<string>();
+        for (const q of questions) {
+            const hasNonTikzDiagram = !!(q.diagram && q.diagram !== 'null' && !hasTikzEnvironment(q.diagram));
+            if (!hasNonTikzDiagram) {
+                if (q.tikzCode && hasTikzEnvironment(q.tikzCode)) {
+                    codesToCompile.add(q.tikzCode);
+                } else if (q.diagram && hasTikzEnvironment(q.diagram)) {
+                    codesToCompile.add(q.diagram);
+                } else if (q.question && hasTikzEnvironment(q.question)) {
+                    const ext = extractEmbeddedTikz(q.question).tikzCode;
+                    if (ext) codesToCompile.add(ext);
+                }
+            }
+            if (q.referenceContent && (q.referenceType === 'diagram' || q.referenceType === 'image') && hasTikzEnvironment(q.referenceContent)) {
+                codesToCompile.add(q.referenceContent);
+            }
+        }
+
+        codesToCompile.forEach((code) => {
+            compileTikzToPngDataUrl(code, svgToPngBase64).then((png) => {
+                if (!cancelled && png) {
+                    setCompiledTikzMap(prev => (prev[code] === png ? prev : { ...prev, [code]: png }));
+                }
+            }).catch(() => {});
+        });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [questions]);
 
     // Hitung berapa yang masih loading
     const loadingCount = Object.values(gradingResults).filter(r => r.status === 'loading').length;
@@ -1000,22 +1035,27 @@ Pertanyaan siswa: "${textToSubmit}"`;
                                                         </div>
                                                     )}
 
-                                                    {(refType === 'diagram' || refType === 'image') && (
-                                                        <div className="flex justify-center bg-white dark:bg-slate-900/30 p-2 rounded border border-slate-100 dark:border-slate-800">
-                                                            {qActiveRef.referenceContent!.startsWith('data:image') || qActiveRef.referenceContent!.startsWith('http') ? (
-                                                                <img 
-                                                                    src={qActiveRef.referenceContent!} 
-                                                                    alt={refTitle} 
-                                                                    className="max-h-64 w-auto object-contain rounded"
-                                                                />
-                                                            ) : (
-                                                                <div 
-                                                                    dangerouslySetInnerHTML={{ __html: qActiveRef.referenceContent! }} 
-                                                                    className="w-full h-auto max-h-64 [&>svg]:max-h-64 [&>svg]:mx-auto"
-                                                                />
-                                                            )}
-                                                        </div>
-                                                    )}
+                                                    {(refType === 'diagram' || refType === 'image') && (() => {
+                                                        const rawRef = qActiveRef.referenceContent!;
+                                                        const resolvedRef = hasTikzEnvironment(rawRef) ? (compiledTikzMap[rawRef] || null) : rawRef;
+                                                        if (!resolvedRef) return null;
+                                                        return (
+                                                            <div className="flex justify-center bg-white dark:bg-slate-900/30 p-2 rounded border border-slate-100 dark:border-slate-800">
+                                                                {resolvedRef.startsWith('data:image') || resolvedRef.startsWith('http') ? (
+                                                                    <img 
+                                                                        src={resolvedRef} 
+                                                                        alt={refTitle} 
+                                                                        className="max-h-64 w-auto object-contain rounded"
+                                                                    />
+                                                                ) : (
+                                                                    <div 
+                                                                        dangerouslySetInnerHTML={{ __html: resolvedRef }} 
+                                                                        className="w-full h-auto max-h-64 [&>svg]:max-h-64 [&>svg]:mx-auto"
+                                                                    />
+                                                                )}
+                                                            </div>
+                                                        );
+                                                    })()}
                                                 </div>
                                             );
                                         })()}
@@ -1032,17 +1072,28 @@ Pertanyaan siswa: "${textToSubmit}"`;
                                         </div>
 
                                         {/* Diagram Area */}
-                                        {q.diagram && (
-                                            <div className="mt-4 p-3 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800">
-                                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-2 text-center">Bagan Penunjang Soal</span>
-                                                <img 
-                                                    src={q.diagram} 
-                                                    alt={`Diagram untuk Soal ${originalIndex + 1}`} 
-                                                    className="max-h-80 w-auto object-contain mx-auto rounded-lg shadow-sm" 
-                                                    referrerPolicy="no-referrer"
-                                                />
-                                            </div>
-                                        )}
+                                        {(() => {
+                                            const qTikz = (q.tikzCode && hasTikzEnvironment(q.tikzCode))
+                                                ? q.tikzCode
+                                                : (q.diagram && hasTikzEnvironment(q.diagram))
+                                                    ? q.diagram
+                                                    : (q.question && hasTikzEnvironment(q.question) ? extractEmbeddedTikz(q.question).tikzCode : null);
+                                            const resolvedDiagram = (q.diagram && q.diagram !== 'null' && !hasTikzEnvironment(q.diagram))
+                                                ? q.diagram
+                                                : (qTikz ? compiledTikzMap[qTikz] : null);
+                                            if (!resolvedDiagram) return null;
+                                            return (
+                                                <div className="mt-4 p-3 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800">
+                                                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-2 text-center">Bagan Penunjang Soal</span>
+                                                    <img 
+                                                        src={resolvedDiagram} 
+                                                        alt={`Diagram untuk Soal ${originalIndex + 1}`} 
+                                                        className="max-h-80 w-auto object-contain mx-auto rounded-lg shadow-sm" 
+                                                        referrerPolicy="no-referrer"
+                                                    />
+                                                </div>
+                                            );
+                                        })()}
 
                                         {/* LaTeX Table Area if any */}
                                         {q.latexTable && q.latexTable !== 'null' && (

@@ -4,8 +4,8 @@
  * theorems, code, alignment, math, and custom environments), and rendering clean HTML.
  */
 
-// Regex for known LaTeX commands that legitimately begin with \n
-const KNOWN_LATEX_N_COMMANDS = /\\(nabla|natural|nearrow|neg|neq|ne|newline|newpage|ni|nocite|noindent|normalsize|not|notin|nu|number|nwarrow|nexists|ngeq|nleq|ngtr|nless|nmid|nparallel|nsubset|nsupset|nsubseteq|nsupseteq|nleftarrow|nrightarrow|nLeftarrow|nRightarrow|nleftrightarrow|nLeftrightarrow|nvdash|nvDash|newtheorem|newcommand|newenvironment|nolimits|nonumber|nobreak|nopagebreak|normalfont|norm)\b/g;
+// Regex for known LaTeX & TikZ commands that legitimately begin with \n
+const KNOWN_LATEX_N_COMMANDS = /\\(nabla|natural|nearrow|neg|neq|ne|newline|newpage|ni|nocite|node|nodes|noindent|normalsize|north|not|notin|nu|null|number|numbers|nwarrow|nexists|ngeq|nleq|ngtr|nless|nmid|nparallel|nsubset|nsupset|nsubseteq|nsupseteq|nleftarrow|nrightarrow|nLeftarrow|nRightarrow|nleftrightarrow|nLeftrightarrow|nvdash|nvDash|newtheorem|newcommand|newenvironment|nolimits|nonumber|nobreak|nopagebreak|normalfont|norm)\b/g;
 
 /**
  * Top-level display/inline math environments supported natively by MathJax & LaTeX

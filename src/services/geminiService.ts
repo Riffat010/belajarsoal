@@ -1,6 +1,6 @@
 import { Question, Quote, AutoSaveDraft, UserData } from '../types';
 import { autoFormatMathInText } from '../utils/mathUtils';
-import { compileTikzToPngDataUrl } from './latexExportService';
+import { compileTikzToPngDataUrl, extractEmbeddedTikz, hasTikzEnvironment } from './latexExportService';
 
 // All AI model requests are securely routed via backend Express proxy endpoints (/api/gemini/chat and /api/chat)
 
@@ -419,18 +419,14 @@ CRITICAL RULES FOR MATEMATIKA & FISIKA TIKZ:
 6. Do NOT wrap output in markdown formatting.`;
 
         let tikzCode = await fetchNvidiaNim(aiPrompt, _engine, 'medium');
-        
-        if (tikzCode.includes('\\begin{tikzpicture}')) {
-            const start = tikzCode.indexOf('\\begin{tikzpicture}');
-            const end = tikzCode.lastIndexOf('\\end{tikzpicture}') + 17;
-            if (start !== -1 && end !== -1 && end > start) {
-                tikzCode = tikzCode.substring(start, end);
-            }
-        }
-        
-        tikzCode = tikzCode.replace(/```latex/g, '').replace(/```tikz/g, '').replace(/```/g, '').trim();
+        tikzCode = tikzCode.replace(/```(?:latex|tikz|tex)?/gi, '').replace(/```/g, '').trim();
 
-        if (!tikzCode.includes('\\begin{tikzpicture}')) {
+        const extracted = extractEmbeddedTikz(tikzCode);
+        if (extracted.tikzCode) {
+            tikzCode = extracted.tikzCode;
+        }
+
+        if (!hasTikzEnvironment(tikzCode)) {
             throw new Error("AI did not return valid TikZ code.");
         }
 

@@ -27,17 +27,72 @@ function escapeLatexText(text: string): string {
         .replace(/\^/g, '\\textasciicircum{}');
 }
 
-function cleanTikzCode(code: string): string {
-    if (!code) return '';
-    let cleaned = code.replace(/```latex/g, '').replace(/```tikz/g, '').replace(/```/g, '').trim();
-    if (cleaned.includes('\\begin{tikzpicture}')) {
-        const start = cleaned.indexOf('\\begin{tikzpicture}');
-        const end = cleaned.lastIndexOf('\\end{tikzpicture}') + 17;
-        if (start !== -1 && end > start) {
-            cleaned = cleaned.substring(start, end);
+const TIKZ_LIBRARIES_LINE =
+    '\\usetikzlibrary{arrows,arrows.meta,calc,positioning,shapes,shapes.geometric,shapes.misc,decorations.pathmorphing,decorations.markings,decorations.pathreplacing,patterns,angles,quotes,intersections,fit,backgrounds,matrix,trees,automata}';
+
+const TIKZ_ENV_REGEX = /\\begin\s*\{\s*(tikzpicture|circuitikz|pgfpicture)\s*\}/i;
+
+export function hasTikzEnvironment(code: string | null | undefined): boolean {
+    if (!code || typeof code !== 'string') return false;
+    return TIKZ_ENV_REGEX.test(code);
+}
+
+/**
+ * Extracts the first TikZ/Circuitikz/PGF environment embedded inside arbitrary text
+ * (e.g. a question string) while preserving nested environments such as scope/axis.
+ */
+export function extractEmbeddedTikz(text: string): { tikzCode: string | null; cleanedText: string } {
+    if (!text || typeof text !== 'string' || !hasTikzEnvironment(text)) {
+        return { tikzCode: null, cleanedText: text || '' };
+    }
+    const normalized = cleanUnescapedNewlines(text);
+    const match = /\\begin\s*\{\s*(tikzpicture|circuitikz|pgfpicture)\s*\}/i.exec(normalized);
+    if (!match) {
+        return { tikzCode: null, cleanedText: text };
+    }
+    const envName = match[1];
+    const afterBegin = match.index + match[0].length;
+    const endMatch = findMatchingEnvEnd(normalized, envName, afterBegin);
+    if (!endMatch) {
+        return { tikzCode: null, cleanedText: text };
+    }
+    const tikzCode = normalized.slice(match.index, endMatch.endFinish).trim();
+    const cleanedText = (normalized.slice(0, match.index) + '\n' + normalized.slice(endMatch.endFinish))
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+    return { tikzCode, cleanedText };
+}
+
+function extractTikzParts(code: string): { body: string; extraPreamble: string } {
+    if (!code) return { body: '', extraPreamble: '' };
+    let cleaned = cleanUnescapedNewlines(code)
+        .replace(/```(?:latex|tikz|tex)?/gi, '')
+        .replace(/```/g, '')
+        .trim();
+
+    const preambleLines: string[] = [];
+    const preambleRegex = /^\\(?:usetikzlibrary|usepgfplotslibrary|usepackage|tikzset|pgfplotsset)\b[^\n]*$/gm;
+    let pm: RegExpExecArray | null;
+    while ((pm = preambleRegex.exec(cleaned)) !== null) {
+        preambleLines.push(pm[0].trim());
+    }
+
+    const envMatch = /\\begin\s*\{\s*(tikzpicture|circuitikz|pgfpicture)\s*\}/i.exec(cleaned);
+    let body = cleaned;
+    if (envMatch) {
+        const envName = envMatch[1];
+        const afterBegin = envMatch.index + envMatch[0].length;
+        const endMatch = findMatchingEnvEnd(cleaned, envName, afterBegin);
+        if (endMatch) {
+            body = cleaned.slice(envMatch.index, endMatch.endFinish).trim();
         }
     }
-    return cleaned;
+
+    return { body, extraPreamble: preambleLines.join('\n') };
+}
+
+function cleanTikzCode(code: string): string {
+    return extractTikzParts(code).body;
 }
 
 function cleanLatexTable(code: string): string {
@@ -320,7 +375,7 @@ function convertMarkdownToLatex(text: string, depth: number = 0, isInsideList: b
         }
 
         // 6. TikZ graphics embedded in question text
-        if (envName === 'tikzpicture' || envName === 'pgfpicture') {
+        if (envName === 'tikzpicture' || envName === 'circuitikz' || envName === 'pgfpicture') {
             out += `\n\\begin{center}\n\\resizebox{0.85\\linewidth}{!}{%\n${fullBlock}%\n}\n\\end{center}\n`;
             continue;
         }
@@ -413,8 +468,10 @@ export const exportQuestionsToLatexZip = async (
 \\usepackage{multicol}
 \\usepackage[shortlabels]{enumitem}
 \\usepackage{tikz}
+${TIKZ_LIBRARIES_LINE}
 \\usepackage{pgfplots}
 \\pgfplotsset{compat=1.18}
+\\IfFileExists{circuitikz.sty}{\\usepackage{circuitikz}}{}
 \\usepackage{booktabs}
 \\usepackage{tabularx}
 \\usepackage{array}
@@ -707,83 +764,124 @@ async function renderStandalonePdfToPng(pdfBytes: Uint8Array): Promise<string | 
     return canvas.toDataURL('image/png');
 }
 
+const tikzPngCache = new Map<string, string>();
+const tikzInFlight = new Map<string, Promise<string | null>>();
+
 /**
- * Compiles raw TikZ code to a PNG data URL (supports local SVG via /api/compile-tikz,
+ * Compiles raw TikZ/Circuitikz/PGF code to a PNG data URL (supports local SVG via /api/compile-tikz,
  * Vercel serverless PDF via /api/compile-tikz, and direct browser cloud LaTeX fallback).
  */
 export async function compileTikzToPngDataUrl(
     tikzCode: string,
     svgToPngFn?: (svg: string) => Promise<string>
 ): Promise<string | null> {
-    if (!tikzCode || !tikzCode.includes('\\begin{tikzpicture}')) return null;
+    if (!hasTikzEnvironment(tikzCode)) return null;
 
-    const cleanTikz = cleanTikzCode(tikzCode);
-    const convertSvg = async (svgStr: string): Promise<string> => {
-        if (svgToPngFn) return svgToPngFn(svgStr);
-        const svgDataUri = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svgStr)))}`;
-        return convertImageSrcToPngBase64(svgDataUri);
-    };
+    const { body, extraPreamble } = extractTikzParts(tikzCode);
+    if (!body) return null;
 
-    // 1. Try backend /api/compile-tikz
-    try {
-        const resp = await fetch('/api/compile-tikz', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ tikzCode: cleanTikz }),
-        });
+    const cacheKey = `${extraPreamble}\n${body}`.trim();
+    const cached = tikzPngCache.get(cacheKey);
+    if (cached) return cached;
 
-        if (resp.ok) {
-            const ct = resp.headers.get('content-type') || '';
-            if (ct.includes('application/json')) {
-                const tikzRes = await resp.json();
-                if (tikzRes.success && tikzRes.svg) {
-                    return await convertSvg(tikzRes.svg);
-                }
-                if (tikzRes.success && tikzRes.pdfBase64) {
-                    const bytes = new Uint8Array(atob(tikzRes.pdfBase64).split('').map((c) => c.charCodeAt(0)));
-                    const png = await renderStandalonePdfToPng(bytes);
-                    if (png) return png;
+    const existingPromise = tikzInFlight.get(cacheKey);
+    if (existingPromise) return existingPromise;
+
+    const runCompile = async (): Promise<string | null> => {
+        const payloadCode = extraPreamble ? `${extraPreamble}\n${body}` : body;
+
+        const convertSvg = async (svgStr: string): Promise<string> => {
+            if (svgToPngFn) return svgToPngFn(svgStr);
+            const svgDataUri = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svgStr)))}`;
+            return convertImageSrcToPngBase64(svgDataUri);
+        };
+
+        // 1. Try backend /api/compile-tikz
+        try {
+            const resp = await fetch('/api/compile-tikz', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ tikzCode: payloadCode }),
+            });
+
+            if (resp.ok) {
+                const ct = resp.headers.get('content-type') || '';
+                if (ct.includes('application/json')) {
+                    const tikzRes = await resp.json();
+                    if (tikzRes.success && tikzRes.svg) {
+                        const png = await convertSvg(tikzRes.svg);
+                        if (png) {
+                            tikzPngCache.set(cacheKey, png);
+                            return png;
+                        }
+                    }
+                    if (tikzRes.success && tikzRes.pdfBase64) {
+                        const bytes = new Uint8Array(atob(tikzRes.pdfBase64).split('').map((c) => c.charCodeAt(0)));
+                        const png = await renderStandalonePdfToPng(bytes);
+                        if (png) {
+                            tikzPngCache.set(cacheKey, png);
+                            return png;
+                        }
+                    }
                 }
             }
+        } catch (err) {
+            console.warn('[TikZ] /api/compile-tikz gagal, mencoba cloud fallback:', err);
         }
-    } catch (err) {
-        console.warn('[TikZ] /api/compile-tikz gagal, mencoba cloud fallback:', err);
-    }
 
-    // 2. Direct browser fallback to cloud LaTeX compiler (for Vercel limits/timeouts)
-    try {
-        const fullTex = cleanTikz.includes('\\documentclass')
-            ? cleanTikz
-            : `\\documentclass[tikz,border=4pt]{standalone}
+        // 2. Direct browser fallback to cloud LaTeX compiler (for Vercel limits/timeouts)
+        try {
+            const fullTex = tikzCode.includes('\\documentclass')
+                ? cleanUnescapedNewlines(tikzCode)
+                : `\\documentclass[tikz,border=4pt]{standalone}
+\\usepackage[utf8]{inputenc}
+\\usepackage[T1]{fontenc}
 \\usepackage{tikz}
+${TIKZ_LIBRARIES_LINE}
 \\usepackage{pgfplots}
+\\pgfplotsset{compat=1.18}
 \\usepackage{amsmath}
 \\usepackage{amssymb}
-\\pgfplotsset{compat=1.18}
+\\usepackage{xcolor}
+\\IfFileExists{circuitikz.sty}{\\usepackage{circuitikz}}{}
+\\IfFileExists{siunitx.sty}{\\usepackage{siunitx}}{}
+\\IfFileExists{mhchem.sty}{\\usepackage[version=4]{mhchem}}{}
+${extraPreamble}
 \\begin{document}
-${cleanTikz}
+${body}
 \\end{document}`;
 
-        const cloudResp = await fetch('https://latex.ytotech.com/builds/sync', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                compiler: 'pdflatex',
-                resources: [{ main: true, content: fullTex }],
-            }),
-        });
+            const cloudResp = await fetch('https://latex.ytotech.com/builds/sync', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    compiler: 'pdflatex',
+                    resources: [{ main: true, content: fullTex }],
+                }),
+            });
 
-        if (cloudResp.ok) {
-            const buf = new Uint8Array(await cloudResp.arrayBuffer());
-            const header = new TextDecoder('ascii').decode(buf.slice(0, 5));
-            if (header === '%PDF-') {
-                return await renderStandalonePdfToPng(buf);
+            if (cloudResp.ok) {
+                const buf = new Uint8Array(await cloudResp.arrayBuffer());
+                const header = new TextDecoder('ascii').decode(buf.slice(0, 5));
+                if (header === '%PDF-') {
+                    const png = await renderStandalonePdfToPng(buf);
+                    if (png) {
+                        tikzPngCache.set(cacheKey, png);
+                        return png;
+                    }
+                }
             }
+        } catch (cloudErr) {
+            console.warn('[TikZ] Cloud fallback gagal:', cloudErr);
         }
-    } catch (cloudErr) {
-        console.warn('[TikZ] Cloud fallback gagal:', cloudErr);
-    }
 
-    return null;
+        return null;
+    };
+
+    const promise = runCompile().finally(() => {
+        tikzInFlight.delete(cacheKey);
+    });
+    tikzInFlight.set(cacheKey, promise);
+    return promise;
 }
 

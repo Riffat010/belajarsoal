@@ -592,15 +592,37 @@ app.post('/api/compile-tikz', async (req, res) => {
             return res.status(400).json({ success: false, error: 'tikzCode wajib diisi' });
         }
 
-        const cleanTikz = tikzCode.replace(/```latex/g, '').replace(/```tikz/g, '').replace(/```/g, '').trim();
+        let cleanTikz = tikzCode
+            .replace(/```latex/gi, '')
+            .replace(/```tikz/gi, '')
+            .replace(/```/g, '')
+            .replace(/\\r\\n/g, '\n')
+            .replace(/\\n(?![a-zA-Z])/g, '\n')
+            .trim();
+
+        // Extract any extra \usetikzlibrary{...} or \usepackage{...} declared inside tikzCode into preamble
+        const extraPreambleLines: string[] = [];
+        cleanTikz = cleanTikz.replace(/^\s*\\(?:usetikzlibrary|usepackage)(?:\[[^\]]*\])?\{[^}]+\}\s*$/gm, (line) => {
+            extraPreambleLines.push(line.trim());
+            return '';
+        }).trim();
+
         let fullTex = cleanTikz;
         if (!cleanTikz.includes('\\documentclass')) {
-            fullTex = `\\documentclass[tikz,border=4pt]{standalone}
+            fullTex = `\\documentclass[tikz,border=6pt]{standalone}
+\\usepackage[utf8]{inputenc}
+\\usepackage[T1]{fontenc}
 \\usepackage{tikz}
 \\usepackage{pgfplots}
 \\usepackage{amsmath}
 \\usepackage{amssymb}
 \\pgfplotsset{compat=1.18}
+\\usetikzlibrary{arrows,arrows.meta,calc,positioning,shapes,shapes.geometric,shapes.misc,decorations.pathmorphing,decorations.markings,decorations.pathreplacing,patterns,angles,quotes,intersections,fit,backgrounds,matrix,trees,automata}
+\\IfFileExists{xcolor.sty}{\\usepackage{xcolor}}{}
+\\IfFileExists{circuitikz.sty}{\\usepackage{circuitikz}}{}
+\\IfFileExists{siunitx.sty}{\\usepackage{siunitx}}{}
+\\IfFileExists{mhchem.sty}{\\usepackage[version=4]{mhchem}}{}
+${extraPreambleLines.join('\n')}
 \\begin{document}
 ${cleanTikz}
 \\end{document}`;

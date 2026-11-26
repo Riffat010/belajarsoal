@@ -6,7 +6,8 @@ import MathJaxComponent from './MathJaxComponent';
 import ConfirmationModal from './ConfirmationModal';
 import CanvasAnswer from './CanvasAnswer';
 import LatexTableRenderer from './LatexTableRenderer';
-import { exportQuestionsToLatexZip } from '../services/latexExportService';
+import { exportQuestionsToLatexZip, compileTikzToPngDataUrl, extractEmbeddedTikz, hasTikzEnvironment } from '../services/latexExportService';
+import { svgToPngBase64 } from '../services/geminiService';
 import { 
     Play, 
     Pause, 
@@ -69,6 +70,8 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
     const [canvasTool, setCanvasTool] = useState<'pen' | 'eraser' | 'hand'>('pen');
     const [isDownloadingLatex, setIsDownloadingLatex] = useState(false);
     const [doubtAnswers, setDoubtAnswers] = useState<{ [key: number]: boolean }>({});
+    const [compiledTikzMap, setCompiledTikzMap] = useState<Record<string, string>>({});
+    const [failedTikzMap, setFailedTikzMap] = useState<Record<string, boolean>>({});
 
     const handleToggleDoubt = (index: number) => {
         setDoubtAnswers(prev => ({
@@ -118,6 +121,100 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
         if (!questions || questions.length === 0) return null;
         return questions[currentQuestionIndex];
     }, [questions, currentQuestionIndex]);
+
+    // --- AUTOMATIC TIKZ COMPILATION FOR CURRENT QUESTION & REFERENCE ---
+    const activeReference = useMemo(() => {
+        if (!questions || questions.length === 0) return null;
+        const currentNo = currentQuestionIndex + 1;
+        const refQuestion = questions.find(q =>
+            q.referenceContent &&
+            q.referenceIdFrom !== undefined && q.referenceIdFrom !== null &&
+            q.referenceIdTo !== undefined && q.referenceIdTo !== null &&
+            currentNo >= q.referenceIdFrom &&
+            currentNo <= q.referenceIdTo
+        );
+        if (refQuestion) {
+            return {
+                content: refQuestion.referenceContent,
+                type: refQuestion.referenceType || 'text',
+                idFrom: refQuestion.referenceIdFrom,
+                idTo: refQuestion.referenceIdTo
+            };
+        }
+        return null;
+    }, [questions, currentQuestionIndex]);
+
+    const currentTikzCode = useMemo(() => {
+        if (!currentQuestion) return null;
+        if (currentQuestion.tikzCode && hasTikzEnvironment(currentQuestion.tikzCode)) {
+            return currentQuestion.tikzCode;
+        }
+        if (currentQuestion.diagram && hasTikzEnvironment(currentQuestion.diagram)) {
+            return currentQuestion.diagram;
+        }
+        if (currentQuestion.question && hasTikzEnvironment(currentQuestion.question)) {
+            return extractEmbeddedTikz(currentQuestion.question).tikzCode;
+        }
+        return null;
+    }, [currentQuestion]);
+
+    const currentRefTikzCode = useMemo(() => {
+        if (activeReference?.content && (activeReference.type === 'diagram' || activeReference.type === 'image') && hasTikzEnvironment(activeReference.content)) {
+            return activeReference.content;
+        }
+        return null;
+    }, [activeReference]);
+
+    const effectiveDiagram = useMemo(() => {
+        if (!currentQuestion) return null;
+        if (currentQuestion.diagram && currentQuestion.diagram !== 'null' && !hasTikzEnvironment(currentQuestion.diagram)) {
+            return currentQuestion.diagram;
+        }
+        if (currentTikzCode && compiledTikzMap[currentTikzCode]) {
+            return compiledTikzMap[currentTikzCode];
+        }
+        return null;
+    }, [currentQuestion, currentTikzCode, compiledTikzMap]);
+
+    const effectiveRefContent = useMemo(() => {
+        if (!activeReference?.content) return null;
+        if (currentRefTikzCode) {
+            return compiledTikzMap[currentRefTikzCode] || null;
+        }
+        return activeReference.content;
+    }, [activeReference, currentRefTikzCode, compiledTikzMap]);
+
+    useEffect(() => {
+        let cancelled = false;
+        const targets: string[] = [];
+        if (currentTikzCode && !effectiveDiagram && !compiledTikzMap[currentTikzCode] && !failedTikzMap[currentTikzCode]) {
+            targets.push(currentTikzCode);
+        }
+        if (currentRefTikzCode && !compiledTikzMap[currentRefTikzCode] && !failedTikzMap[currentRefTikzCode]) {
+            targets.push(currentRefTikzCode);
+        }
+        if (targets.length === 0) return;
+
+        targets.forEach((code) => {
+            compileTikzToPngDataUrl(code, svgToPngBase64)
+                .then((png) => {
+                    if (cancelled) return;
+                    if (png) {
+                        setCompiledTikzMap(prev => (prev[code] === png ? prev : { ...prev, [code]: png }));
+                    } else {
+                        setFailedTikzMap(prev => (prev[code] ? prev : { ...prev, [code]: true }));
+                    }
+                })
+                .catch(() => {
+                    if (cancelled) return;
+                    setFailedTikzMap(prev => (prev[code] ? prev : { ...prev, [code]: true }));
+                });
+        });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [currentTikzCode, effectiveDiagram, currentRefTikzCode, compiledTikzMap, failedTikzMap]);
 
     // --- ARABIC DETECTION ---
     const isCurrentQuestionArabic = useMemo(() => {
@@ -235,33 +332,12 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
     const displayedTime = mode === 'ielts' ? formatTime(questionTimers[currentQuestionIndex] || 0) : formatTime(totalTime);
     const isTimedOut = (mode === 'ielts' && (questionTimers[currentQuestionIndex] || 0) <= 0) || (mode === 'freestyle' && totalTime <= 0);
 
-    const activeReference = useMemo(() => {
-        const currentNo = currentQuestionIndex + 1;
-        const refQuestion = questions.find(q => 
-            q.referenceContent && 
-            q.referenceIdFrom !== undefined && q.referenceIdFrom !== null &&
-            q.referenceIdTo !== undefined && q.referenceIdTo !== null &&
-            currentNo >= q.referenceIdFrom && 
-            currentNo <= q.referenceIdTo
-        );
-        if (refQuestion) {
-            return {
-                content: refQuestion.referenceContent,
-                type: refQuestion.referenceType || 'text',
-                idFrom: refQuestion.referenceIdFrom,
-                idTo: refQuestion.referenceIdTo
-            };
-        }
-        return null;
-    }, [questions, currentQuestionIndex]);
-
-    const hasStimulus = useMemo(() => {
-        return !!(
-            activeReference || 
-            (currentQuestion.diagram && currentQuestion.diagram !== 'null') || 
-            (currentQuestion.latexTable && currentQuestion.latexTable !== 'null')
-        );
-    }, [activeReference, currentQuestion]);
+    const hasStimulus = !!(
+        activeReference ||
+        effectiveDiagram ||
+        (currentTikzCode && !failedTikzMap[currentTikzCode]) ||
+        (currentQuestion.latexTable && currentQuestion.latexTable !== 'null')
+    );
 
     const renderStimulusTitle = () => {
         if (activeReference) {
@@ -302,7 +378,7 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
             );
         }
 
-        if (currentQuestion.diagram && currentQuestion.diagram !== 'null') {
+        if (effectiveDiagram || (currentTikzCode && !failedTikzMap[currentTikzCode])) {
             return (
                 <div className="flex items-center gap-2 text-slate-800 dark:text-slate-100 font-bold text-sm">
                     <ImageIcon className="w-4 h-4 text-blue-600 dark:text-blue-400" />
@@ -337,47 +413,53 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                             )}
                             {(activeReference.type === 'diagram' || activeReference.type === 'image') && (
                                 <div className="flex flex-col items-center">
-                                    <div 
-                                        className="relative cursor-zoom-in hover:opacity-95 transition-opacity group flex justify-center bg-white dark:bg-slate-900 p-2 rounded-lg border border-slate-200 dark:border-slate-700"
-                                        onClick={() => setIsModalOpen(true)}
-                                    >
-                                        {activeReference.content.startsWith('data:image') || activeReference.content.startsWith('http') ? (
-                                            <img 
-                                                src={activeReference.content} 
-                                                alt="Gambar Soal" 
-                                                className="w-auto h-auto max-h-[250px] object-contain rounded"
-                                            />
-                                        ) : (
-                                            <div 
-                                                dangerouslySetInnerHTML={{ __html: activeReference.content }} 
-                                                className="w-full h-auto [&>svg]:w-full [&>svg]:h-auto [&>svg]:max-h-[250px] [&>svg]:mx-auto" 
-                                            />
-                                        )}
-                                        <div className="absolute bottom-2 right-2 bg-slate-900/80 text-white text-[10px] px-2 py-0.5 rounded pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 font-medium">
-                                            <ZoomIn className="w-3 h-3" /> Perbesar
+                                    {effectiveRefContent ? (
+                                        <div 
+                                            className="relative cursor-zoom-in hover:opacity-95 transition-opacity group flex justify-center bg-white dark:bg-slate-900 p-2 rounded-lg border border-slate-200 dark:border-slate-700"
+                                            onClick={() => setIsModalOpen(true)}
+                                        >
+                                            {effectiveRefContent.startsWith('data:image') || effectiveRefContent.startsWith('http') ? (
+                                                <img 
+                                                    src={effectiveRefContent} 
+                                                    alt="Gambar Soal" 
+                                                    className="w-auto h-auto max-h-[250px] object-contain rounded"
+                                                />
+                                            ) : (
+                                                <div 
+                                                    dangerouslySetInnerHTML={{ __html: effectiveRefContent }} 
+                                                    className="w-full h-auto [&>svg]:w-full [&>svg]:h-auto [&>svg]:max-h-[250px] [&>svg]:mx-auto" 
+                                                />
+                                            )}
+                                            <div className="absolute bottom-2 right-2 bg-slate-900/80 text-white text-[10px] px-2 py-0.5 rounded pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 font-medium">
+                                                <ZoomIn className="w-3 h-3" /> Perbesar
+                                            </div>
                                         </div>
-                                    </div>
+                                    ) : currentRefTikzCode && !failedTikzMap[currentRefTikzCode] ? (
+                                        <div className="w-full py-8 flex items-center justify-center bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700">
+                                            <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+                                        </div>
+                                    ) : null}
                                 </div>
                             )}
                         </div>
                     )}
 
-                    {/* 2. Question Diagram */}
-                    {currentQuestion.diagram && currentQuestion.diagram !== 'null' && (
+                    {/* 2. Question Diagram (SVG/Image or Compiled TikZ) */}
+                    {effectiveDiagram ? (
                         <div className="w-full flex justify-center">
                             <div 
                                 className="relative cursor-zoom-in hover:opacity-95 transition-opacity group flex justify-center bg-white dark:bg-slate-900 p-2 rounded-lg border border-slate-200 dark:border-slate-700"
                                 onClick={() => setIsModalOpen(true)}
                             >
-                                {currentQuestion.diagram.startsWith('data:image') || currentQuestion.diagram.startsWith('http') ? (
+                                {effectiveDiagram.startsWith('data:image') || effectiveDiagram.startsWith('http') ? (
                                     <img 
-                                        src={currentQuestion.diagram} 
+                                        src={effectiveDiagram} 
                                         alt="Gambar Soal" 
                                         className="w-auto h-auto max-h-[250px] object-contain rounded"
                                     />
                                 ) : (
                                     <div 
-                                        dangerouslySetInnerHTML={{ __html: currentQuestion.diagram }} 
+                                        dangerouslySetInnerHTML={{ __html: effectiveDiagram }} 
                                         className="w-full h-auto [&>svg]:w-full [&>svg]:h-auto [&>svg]:max-h-[250px] [&>svg]:mx-auto" 
                                     />
                                 )}
@@ -386,7 +468,11 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                                 </div>
                             </div>
                         </div>
-                    )}
+                    ) : currentTikzCode && !failedTikzMap[currentTikzCode] ? (
+                        <div className="w-full py-8 flex items-center justify-center bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700">
+                            <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+                        </div>
+                    ) : null}
 
                     {/* 3. Question LaTeX Table */}
                     {currentQuestion.latexTable && currentQuestion.latexTable !== 'null' && (
@@ -666,12 +752,12 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
             />
             
             {/* Image Modal Handling */}
-            {(currentQuestion.diagram && currentQuestion.diagram !== 'null' || (activeReference && (activeReference.type === 'diagram' || activeReference.type === 'image'))) && (
+            {(effectiveDiagram || (effectiveRefContent && activeReference && (activeReference.type === 'diagram' || activeReference.type === 'image'))) && (
                 <ImageModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)}>
                     {(() => {
-                        const contentToZoom = (currentQuestion.diagram && currentQuestion.diagram !== 'null') 
-                            ? currentQuestion.diagram 
-                            : (activeReference ? activeReference.content : null);
+                        const contentToZoom = effectiveDiagram
+                            ? effectiveDiagram
+                            : (effectiveRefContent || null);
 
                         if (!contentToZoom) return null;
 

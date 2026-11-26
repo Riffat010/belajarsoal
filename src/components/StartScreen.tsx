@@ -8,7 +8,7 @@ import SecurityScannerModal from './SecurityScannerModal';
 import { isSessionActive, getRemainingSessionSeconds } from '../services/securityService';
 import { getAutoSaveDrafts, AUTO_SAVE_EVENT } from '../services/autoSaveService';
 import { autoFormatMathInText } from '../utils/mathUtils';
-import { compileTikzToPngDataUrl } from '../services/latexExportService';
+import { compileTikzToPngDataUrl, extractEmbeddedTikz, hasTikzEnvironment } from '../services/latexExportService';
 
 interface StartScreenProps {
     onStart: (data: StartData) => void;
@@ -150,7 +150,7 @@ const StartScreen: React.FC<StartScreenProps> = ({ onStart }) => {
         } catch {
             // Repair common single-escaped LaTeX commands inside JSON strings
             let repaired = cleaned
-                .replace(/(?<!\\)\\(nabla|neg|neq|ni|notin|nu|nexists|nrightarrow|nleftarrow|nleftrightarrow)(?![a-zA-Z])/g, '\\\\$1')
+                .replace(/(?<!\\)\\(nabla|neg|neq|ni|notin|nu|nexists|nrightarrow|nleftarrow|nleftrightarrow|node|nodes|north|null|numbers)(?![a-zA-Z])/g, '\\\\$1')
                 .replace(/(?<!\\)\\([^"\\/nu])/g, '\\\\$1');
             return JSON.parse(repaired);
         }
@@ -209,7 +209,25 @@ const StartScreen: React.FC<StartScreenProps> = ({ onStart }) => {
                         ? item.choices.map((c: any) => autoFormatMathInText(String(c ?? '')))
                         : undefined;
 
-                const tikzCode = typeof item.tikzCode === 'string' && item.tikzCode.trim() ? item.tikzCode.trim() : null;
+                let rawQuestionText = item.question;
+                let tikzCode = typeof item.tikzCode === 'string' && item.tikzCode.trim() && item.tikzCode.trim() !== 'null'
+                    ? item.tikzCode.trim()
+                    : null;
+
+                // If TikZ was mistakenly placed inside "diagram", promote it to tikzCode before sanitization
+                if (!tikzCode && typeof item.diagram === 'string' && hasTikzEnvironment(item.diagram)) {
+                    tikzCode = item.diagram.trim();
+                }
+
+                // If TikZ is embedded inside the question text, extract it so it gets compiled and rendered cleanly
+                if (!tikzCode && hasTikzEnvironment(rawQuestionText)) {
+                    const extracted = extractEmbeddedTikz(rawQuestionText);
+                    if (extracted.tikzCode) {
+                        tikzCode = extracted.tikzCode;
+                        rawQuestionText = extracted.cleanedText || rawQuestionText;
+                    }
+                }
+
                 let diagramData = sanitizeDiagramValue(item.diagram);
                 let graphicMode: 'svg' | 'tikz' | null = diagramData ? 'svg' : null;
 
@@ -219,7 +237,7 @@ const StartScreen: React.FC<StartScreenProps> = ({ onStart }) => {
                     } catch (svgErr) {
                         console.warn('Gagal mengonversi SVG diagram ke PNG, menggunakan SVG langsung:', svgErr);
                     }
-                } else if (!diagramData && tikzCode && tikzCode.includes('\\begin{tikzpicture}')) {
+                } else if (!diagramData && tikzCode && hasTikzEnvironment(tikzCode)) {
                     try {
                         const compiledPng = await compileTikzToPngDataUrl(tikzCode, svgToPngBase64);
                         if (compiledPng) {
@@ -236,12 +254,23 @@ const StartScreen: React.FC<StartScreenProps> = ({ onStart }) => {
                         ? item.referenceContent
                         : null;
                 if (refContent && (item.referenceType === 'diagram' || item.referenceType === 'image')) {
-                    refContent = sanitizeDiagramValue(refContent);
-                    if (refContent && refContent.trim().startsWith('<svg')) {
+                    if (hasTikzEnvironment(refContent)) {
                         try {
-                            refContent = await svgToPngBase64(refContent);
-                        } catch (svgErr) {
-                            console.warn('Gagal mengonversi SVG rujukan ke PNG, menggunakan SVG langsung:', svgErr);
+                            const compiledRef = await compileTikzToPngDataUrl(refContent, svgToPngBase64);
+                            if (compiledRef) {
+                                refContent = compiledRef;
+                            }
+                        } catch (tikzRefErr) {
+                            console.warn('Gagal mengompilasi TikZ rujukan dari JSON input:', tikzRefErr);
+                        }
+                    } else {
+                        refContent = sanitizeDiagramValue(refContent);
+                        if (refContent && refContent.trim().startsWith('<svg')) {
+                            try {
+                                refContent = await svgToPngBase64(refContent);
+                            } catch (svgErr) {
+                                console.warn('Gagal mengonversi SVG rujukan ke PNG, menggunakan SVG langsung:', svgErr);
+                            }
                         }
                     }
                 }
@@ -255,7 +284,7 @@ const StartScreen: React.FC<StartScreenProps> = ({ onStart }) => {
                     graphicMode,
                     imagePrompt: typeof item.imagePrompt === 'string' ? item.imagePrompt : undefined,
                     requiresDrawing: item.requiresDrawing === true,
-                    question: autoFormatMathInText(item.question),
+                    question: autoFormatMathInText(rawQuestionText),
                     choices: resolvedChoices,
                     correctAnswer: item.correctAnswer !== undefined && item.correctAnswer !== null ? String(item.correctAnswer).trim() : undefined,
                     explanation: typeof item.explanation === 'string' ? autoFormatMathInText(item.explanation) : '',
