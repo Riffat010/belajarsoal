@@ -467,62 +467,134 @@ ${cleanTikz}
     }
 });
 
-app.post('/api/compile-latex', async (req, res) => {
+async function ensurePdflatexAvailable(): Promise<boolean> {
     try {
-        const { latexCode, images } = req.body;
-        
-        // Buat folder temporary unik
-        const tempId = Date.now().toString() + Math.random().toString(36).substring(7);
-        const tempDir = path.join('/tmp', tempId);
-        fs.mkdirSync(tempDir, { recursive: true });
+        await execAsync('which pdflatex');
+        return true;
+    } catch {
+        // Wait briefly if postinstall apt-get is still finishing TeX Live installation
+        for (let i = 0; i < 12; i++) {
+            await new Promise((r) => setTimeout(r, 3000));
+            try {
+                await execAsync('which pdflatex');
+                return true;
+            } catch {
+                // Check if apt-get/dpkg is still running; if not, stop waiting
+                try {
+                    const { stdout } = await execAsync('pgrep -x apt-get || pgrep -x dpkg || true');
+                    if (!stdout.trim()) break;
+                } catch {
+                    break;
+                }
+            }
+        }
+        return false;
+    }
+}
 
-        // Tulis main.tex
-        fs.writeFileSync(path.join(tempDir, 'main.tex'), latexCode);
+app.post('/api/compile-latex', async (req, res) => {
+    let tempDir = '';
+    try {
+        const { latexCode, images } = req.body || {};
+        if (!latexCode || typeof latexCode !== 'string') {
+            return res.status(400).json({ success: false, error: 'Kode LaTeX tidak valid atau kosong.' });
+        }
 
-        // Tulis gambar
-        if (images && images.length > 0) {
-            images.forEach((img: any) => {
-                const base64Data = img.data.replace(/^data:image\/(png|jpeg|svg\+xml|svg);base64,/, '');
-                fs.writeFileSync(path.join(tempDir, img.filename), base64Data, 'base64');
+        const hasPdflatex = await ensurePdflatexAvailable();
+        if (!hasPdflatex) {
+            return res.status(503).json({
+                success: false,
+                error: 'Kompiler pdflatex sedang disiapkan oleh server. Silakan coba ekspor PDF kembali beberapa saat lagi.'
             });
         }
 
+        // Buat folder temporary unik
+        const tempId = Date.now().toString() + Math.random().toString(36).substring(7);
+        tempDir = path.join('/tmp', tempId);
+        fs.mkdirSync(tempDir, { recursive: true });
+
+        // Tulis gambar valid
+        let finalLatexCode = latexCode;
+        if (Array.isArray(images) && images.length > 0) {
+            images.forEach((img: any) => {
+                if (!img?.filename || typeof img?.data !== 'string') return;
+                const safeFilename = path.basename(String(img.filename));
+                const base64Match = img.data.match(/^data:image\/(?:png|jpeg|jpg|svg\+xml|svg);base64,(.+)$/i);
+                const rawBase64 = base64Match ? base64Match[1] : (img.data.includes('base64,') ? img.data.split('base64,')[1] : '');
+                if (!rawBase64) {
+                    // Strip invalid includegraphics line to prevent pdflatex crash
+                    finalLatexCode = finalLatexCode.replace(new RegExp(`\\\\includegraphics(?:\\[[^\\]]*\\])?\\{${safeFilename.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\}`, 'g'), '');
+                    return;
+                }
+                const buf = Buffer.from(rawBase64, 'base64');
+                if (buf.length > 16) {
+                    fs.writeFileSync(path.join(tempDir, safeFilename), buf);
+                } else {
+                    finalLatexCode = finalLatexCode.replace(new RegExp(`\\\\includegraphics(?:\\[[^\\]]*\\])?\\{${safeFilename.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\}`, 'g'), '');
+                }
+            });
+        }
+
+        // Tulis main.tex
+        fs.writeFileSync(path.join(tempDir, 'main.tex'), finalLatexCode, 'utf8');
+
+        const execOpts = {
+            cwd: tempDir,
+            timeout: 90000,
+            maxBuffer: 20 * 1024 * 1024,
+        };
+
         // Compile dengan pdflatex (jalankan 2x untuk reference resolution jika diperlukan)
         try {
-            await execAsync('pdflatex -interaction=nonstopmode main.tex', { cwd: tempDir });
-            await execAsync('pdflatex -interaction=nonstopmode main.tex', { cwd: tempDir });
-        } catch (execError: any) {
-            console.warn('pdflatex warning/non-zero exit:', execError?.message || execError);
+            await execAsync('pdflatex -interaction=nonstopmode -halt-on-error main.tex', execOpts);
+        } catch (firstErr: any) {
+            // Fallback: run without -halt-on-error so minor recoverable LaTeX warnings still produce PDF
+            console.warn('pdflatex pass 1 warning, retrying nonstopmode:', firstErr?.message?.slice(0, 300));
+            try {
+                await execAsync('pdflatex -interaction=nonstopmode main.tex', execOpts);
+            } catch (retryErr: any) {
+                console.warn('pdflatex nonstopmode pass 1 warning:', retryErr?.message?.slice(0, 300));
+            }
+        }
+
+        try {
+            await execAsync('pdflatex -interaction=nonstopmode main.tex', execOpts);
+        } catch (secondErr: any) {
+            console.warn('pdflatex pass 2 warning:', secondErr?.message?.slice(0, 300));
         }
 
         const pdfPath = path.join(tempDir, 'main.pdf');
-        
-        if (fs.existsSync(pdfPath)) {
-            // Baca PDF dan kirim sebagai base64 agar mudah ditangani klien
+
+        if (fs.existsSync(pdfPath) && fs.statSync(pdfPath).size > 0) {
             const pdfBuffer = fs.readFileSync(pdfPath);
             const pdfBase64 = pdfBuffer.toString('base64');
-            
             res.json({ success: true, pdfBase64 });
         } else {
             const logPath = path.join(tempDir, 'main.log');
-            let logSnippet = '';
+            let errorDetail = 'PDF tidak dihasilkan oleh pdflatex.';
             if (fs.existsSync(logPath)) {
-                logSnippet = fs.readFileSync(logPath, 'utf8').slice(-1500);
+                const logContent = fs.readFileSync(logPath, 'utf8');
+                const errorLines = logContent
+                    .split('\n')
+                    .filter((line) => line.startsWith('!') || line.startsWith('l.'))
+                    .slice(0, 8)
+                    .join('\n');
+                errorDetail = errorLines || logContent.slice(-1200);
             }
-            console.error('pdflatex compilation failed. Log snippet:', logSnippet);
-            res.status(500).json({ success: false, error: 'PDF tidak ditemukan setelah kompilasi LaTeX: ' + logSnippet });
+            console.error('pdflatex compilation failed:', errorDetail);
+            res.status(500).json({ success: false, error: 'Gagal kompilasi LaTeX: ' + errorDetail });
         }
-
-        // Cleanup
-        try {
-            fs.rmSync(tempDir, { recursive: true, force: true });
-        } catch (rmErr) {
-            // ignore
-        }
-        
     } catch (error: any) {
         console.error('Kompilasi LaTeX Error:', error);
         res.status(500).json({ success: false, error: error.message || 'Gagal mengompilasi LaTeX' });
+    } finally {
+        if (tempDir) {
+            try {
+                fs.rmSync(tempDir, { recursive: true, force: true });
+            } catch {
+                // ignore
+            }
+        }
     }
 });
 

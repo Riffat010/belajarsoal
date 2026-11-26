@@ -1,10 +1,20 @@
 import { Question, UserData, StartData } from '../types';
-import { autoFormatMathInText, cleanUnescapedNewlines } from '../utils/mathUtils';
+import {
+    ALL_MATH_ENVIRONMENTS,
+    INNER_MATH_ENVIRONMENTS,
+    TABLE_ENVIRONMENTS,
+    VERBATIM_ENVIRONMENTS,
+    autoFormatMathInText,
+    cleanUnescapedNewlines,
+    consumeBalancedGroup,
+    findMatchingEnvEnd,
+    sanitizeUnicodeForLatex,
+} from '../utils/mathUtils';
 import { getActiveSessionToken } from './securityService';
 
 function escapeLatexText(text: string): string {
     if (!text) return '';
-    return text
+    return sanitizeUnicodeForLatex(text, false)
         .replace(/\\/g, '\\textbackslash{}')
         .replace(/&/g, '\\&')
         .replace(/%/g, '\\%')
@@ -42,12 +52,22 @@ function cleanLatexTable(code: string): string {
         }
     }
     // Remove float table environment (\begin{table} ... \end{table}) which is incompatible inside multicols*
-    cleaned = cleaned.replace(/\\begin\{table\}(?:\[[^\]]*\])?/gi, '');
-    cleaned = cleaned.replace(/\\end\{table\}/gi, '');
+    cleaned = cleaned.replace(/\\begin\{table\*?\}(?:\[[^\]]*\])?/gi, '');
+    cleaned = cleaned.replace(/\\end\{table\*?\}/gi, '');
     // Strip existing \begin{center} and \end{center} to avoid nested duplicates
     cleaned = cleaned.replace(/\\begin\{center\}/gi, '').replace(/\\end\{center\}/gi, '');
+    // Replace longtable with tabular because longtable is forbidden inside multicols*
+    cleaned = cleaned.replace(/\\begin\{longtable\}/g, '\\begin{tabular}');
+    cleaned = cleaned.replace(/\\end\{longtable\}/g, '\\end{tabular}');
+    cleaned = cleaned.replace(/\\(endfirsthead|endhead|endfoot|endlastfoot)\b/g, '');
     // Convert HTML bold/italic in table cells if present
-    cleaned = cleaned.replace(/<b>(.*?)<\/b>/gi, '\\textbf{$1}').replace(/<i>(.*?)<\/i>/gi, '\\textit{$1}');
+    cleaned = cleaned
+        .replace(/<b>(.*?)<\/b>/gi, '\\textbf{$1}')
+        .replace(/<strong>(.*?)<\/strong>/gi, '\\textbf{$1}')
+        .replace(/<i>(.*?)<\/i>/gi, '\\textit{$1}')
+        .replace(/<em>(.*?)<\/em>/gi, '\\textit{$1}');
+    // Sanitize Unicode characters inside table cells (respecting math blocks)
+    cleaned = sanitizeUnicodePreserveMath(cleaned);
     // Repair single backslash at end of table row into proper LaTeX double backslash \\
     cleaned = cleaned.replace(/(?<!\\)\\\s*(?=\n|\\hline|$)/g, '\\\\\n');
     return cleaned.trim();
@@ -58,47 +78,297 @@ function cleanChoiceText(choice: string): string {
     return choice.replace(/^\(?[A-Ea-e]\)?[\.\)]\s*/, '').trim();
 }
 
-function convertMarkdownToLatex(text: string): string {
-    if (!text) return '';
-    const formatted = autoFormatMathInText(text);
-    const parts = formatted.split(/(\$\$[\s\S]*?\$\$|\$[^\$\n]+?\$)/g);
-    return parts.map(part => {
-        if (part.startsWith('$')) {
-            return part;
+function sanitizeUnicodePreserveMath(text: string): string {
+    const mathRegex = /(\$\$[\s\S]*?\$\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\$[^\$\n]+?\$)/g;
+    const parts = text.split(mathRegex);
+    return parts.map((p) => {
+        if (!p) return '';
+        if (p.startsWith('$') || p.startsWith('\\[') || p.startsWith('\\(')) {
+            return sanitizeUnicodeForLatex(p, true);
         }
+        return sanitizeUnicodeForLatex(p, false);
+    }).join('');
+}
+
+function escapePlainTextChunkToLatex(plain: string, isInsideListOrBlock: boolean = false): string {
+    if (!plain) return '';
+    const formatted = autoFormatMathInText(plain);
+    const mathRegex = /(\$\$[\s\S]*?\$\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\$[^\$\n]+?\$)/g;
+    const parts = formatted.split(mathRegex);
+
+    return parts.map((part) => {
+        if (!part) return '';
+        if (part.startsWith('$') || part.startsWith('\\[') || part.startsWith('\\(')) {
+            return sanitizeUnicodeForLatex(part, true);
+        }
+
         let tex = part;
-        tex = tex.replace(/<b>(.*?)<\/b>/gi, '\\textbf{$1}');
-        tex = tex.replace(/<strong>(.*?)<\/strong>/gi, '\\textbf{$1}');
-        tex = tex.replace(/<i>(.*?)<\/i>/gi, '\\textit{$1}');
-        tex = tex.replace(/<em>(.*?)<\/em>/gi, '\\textit{$1}');
-        tex = tex.replace(/<u>(.*?)<\/u>/gi, '\\underline{$1}');
+        // Convert HTML tags if present
+        tex = tex.replace(/<b>([\s\S]*?)<\/b>/gi, '\\textbf{$1}');
+        tex = tex.replace(/<strong>([\s\S]*?)<\/strong>/gi, '\\textbf{$1}');
+        tex = tex.replace(/<i>([\s\S]*?)<\/i>/gi, '\\textit{$1}');
+        tex = tex.replace(/<em>([\s\S]*?)<\/em>/gi, '\\textit{$1}');
+        tex = tex.replace(/<u>([\s\S]*?)<\/u>/gi, '\\underline{$1}');
+        tex = tex.replace(/<br\s*\/?>/gi, '\n');
+        tex = tex.replace(/<\/?(?:div|p|span)[^>]*>/gi, '');
+
+        // Markdown formatting
         tex = tex.replace(/\*\*(.*?)\*\*/g, '\\textbf{$1}');
-        tex = tex.replace(/\*(.*?)\*/g, '\\textit{$1}');
-        
-        // Handle line breaks cleanly:
-        // Multiple newlines -> paragraph break with vertical spacing
-        tex = tex.replace(/\n\n+/g, ' \\par\\vspace{0.15cm}\\noindent ');
-        // Single newline -> line break so numbered items like (1), (2) drop down cleanly
-        tex = tex.replace(/\n/g, ' \\par\\noindent ');
-        
-        // Escape special LaTeX characters if not already escaped
+        tex = tex.replace(/(?<!\\)\*(.*?)\*/g, '\\textit{$1}');
+
+        // Escape special LaTeX characters if not already escaped (BEFORE Unicode conversion which may introduce $...$)
         tex = tex.replace(/(?<!\\)%/g, '\\%');
         tex = tex.replace(/(?<!\\)_/g, '\\_');
         tex = tex.replace(/(?<!\\)&/g, '\\&');
         tex = tex.replace(/(?<!\\)#/g, '\\#');
         tex = tex.replace(/(?<!\\)\^/g, '\\textasciicircum{}');
+
+        // Convert Unicode math/special symbols to LaTeX-safe commands
+        tex = sanitizeUnicodeForLatex(tex, false);
+
+        // Handle line breaks cleanly without breaking list structure
+        if (isInsideListOrBlock) {
+            tex = tex.replace(/\n\n+/g, ' \\par ');
+            tex = tex.replace(/\n/g, ' ');
+        } else {
+            tex = tex.replace(/\n\n+/g, ' \\par\\vspace{0.15cm}\\noindent ');
+            tex = tex.replace(/\n/g, ' \\par\\noindent ');
+        }
         return tex;
     }).join('');
 }
 
-const convertSvgToPngBase64 = (svgBase64: string): Promise<string> => {
+const KNOWN_SAFE_LATEX_TEXT_ENVS = new Set<string>([
+    'center', 'flushleft', 'flushright', 'quote', 'quotation', 'verse',
+    'theorem', 'lemma', 'proposition', 'corollary', 'definition', 'example', 'remark', 'proof',
+    'teorema', 'definisi', 'contoh', 'catatan',
+]);
+
+/**
+ * Splits a LaTeX list body by top-level `\item` commands (ignoring nested environments)
+ * so we can safely convert each item's content without ever putting `\par\noindent` before `\item`.
+ */
+function convertListEnvForLatex(envName: string, rawInner: string, depth: number): string {
+    const mappedEnv =
+        envName.startsWith('enumerate') || envName === 'compactenum' || envName === 'inparaenum' || envName === 'asparaenum'
+            ? 'enumerate'
+            : envName.startsWith('description') || envName === 'compactdesc'
+                ? 'description'
+                : 'itemize';
+
+    let pos = 0;
+    let optBracket = '';
+    const opt = consumeBalancedGroup(rawInner, pos, '[', ']');
+    if (opt) {
+        optBracket = `[${opt.content}]`;
+        pos = opt.nextPos;
+    } else {
+        optBracket = '[nosep, leftmargin=*]';
+    }
+
+    const body = rawInner.slice(pos);
+    const tokenRegex = /\\(begin|end)\s*\{([^}]+)\}|\\item\b/g;
+    let nestDepth = 0;
+    const itemStarts: { start: number; afterCmd: number }[] = [];
+
+    let m: RegExpExecArray | null;
+    while ((m = tokenRegex.exec(body)) !== null) {
+        if (m[1] === 'begin') nestDepth++;
+        else if (m[1] === 'end') nestDepth = Math.max(0, nestDepth - 1);
+        else if (nestDepth === 0) {
+            itemStarts.push({ start: m.index, afterCmd: m.index + m[0].length });
+        }
+    }
+
+    if (itemStarts.length === 0) {
+        return convertMarkdownToLatex(body, depth + 1);
+    }
+
+    let out = `\n\\begin{${mappedEnv}}${optBracket}\n`;
+    for (let i = 0; i < itemStarts.length; i++) {
+        const cur = itemStarts[i];
+        const nextStart = i + 1 < itemStarts.length ? itemStarts[i + 1].start : body.length;
+        const customOpt = consumeBalancedGroup(body, cur.afterCmd, '[', ']');
+        let itemLabel = '';
+        let contentStart = cur.afterCmd;
+        if (customOpt && customOpt.nextPos <= nextStart) {
+            itemLabel = `[${escapePlainTextChunkToLatex(customOpt.content.trim(), true)}]`;
+            contentStart = customOpt.nextPos;
+        }
+        const itemContent = body.slice(contentStart, nextStart).trim();
+        out += `    \\item${itemLabel} ${convertMarkdownToLatex(itemContent, depth + 1, true)}\n`;
+    }
+    out += `\\end{${mappedEnv}}\n`;
+    return out;
+}
+
+/**
+ * Converts Markdown, Unicode, and ALL LaTeX environments into clean, pdflatex-safe LaTeX code
+ * that will never crash inside `multicols*` or `enumerate`.
+ */
+function convertMarkdownToLatex(text: string, depth: number = 0, isInsideList: boolean = false): string {
+    if (!text || depth > 10) return text || '';
+
+    const normalized = cleanUnescapedNewlines(text);
+    let out = '';
+    let cursor = 0;
+
+    // Match either a math block ($$...$$, \[...\], \(...\), $...$) or \begin{envName}
+    const tokenRegex = /(\$\$[\s\S]*?\$\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\$[^\$\n]+?\$|\\begin\s*\{([a-zA-Z0-9_*-]+)\})/g;
+
+    while (cursor < normalized.length) {
+        tokenRegex.lastIndex = cursor;
+        const m = tokenRegex.exec(normalized);
+        if (!m) {
+            out += escapePlainTextChunkToLatex(normalized.slice(cursor), isInsideList);
+            break;
+        }
+
+        // Plain text before this token
+        if (m.index > cursor) {
+            const plainBefore = normalized.slice(cursor, m.index);
+            // Avoid trailing \par\noindent right before a block environment
+            const trimmedPlain = m[2] ? plainBefore.replace(/\n+$/, '') : plainBefore;
+            out += escapePlainTextChunkToLatex(trimmedPlain, isInsideList);
+        }
+
+        // Case A: Inline or display math delimiter
+        if (!m[2]) {
+            out += sanitizeUnicodeForLatex(m[0], true);
+            cursor = m.index + m[0].length;
+            continue;
+        }
+
+        // Case B: \begin{envName} ... \end{envName}
+        const envName = m[2].trim();
+        const afterBegin = m.index + m[0].length;
+        const matchEnd = findMatchingEnvEnd(normalized, envName, afterBegin);
+
+        if (!matchEnd) {
+            // Unclosed environment tag -> skip safely
+            cursor = afterBegin;
+            continue;
+        }
+
+        const fullBlock = normalized.slice(m.index, matchEnd.endFinish);
+        const rawInner = normalized.slice(afterBegin, matchEnd.endStart);
+        cursor = matchEnd.endFinish;
+        // Skip immediate single newline after block environment to avoid blank \par\noindent
+        if (normalized[cursor] === '\n') cursor++;
+
+        // 1. Math environments
+        if (ALL_MATH_ENVIRONMENTS.has(envName)) {
+            const safeMath = sanitizeUnicodeForLatex(fullBlock, true);
+            if (INNER_MATH_ENVIRONMENTS.has(envName)) {
+                out += `\n\\[\n${safeMath}\n\\]\n`;
+            } else {
+                out += `\n${safeMath}\n`;
+            }
+            continue;
+        }
+
+        // 2. Table environments
+        if (TABLE_ENVIRONMENTS.has(envName)) {
+            const cleanedTbl = cleanLatexTable(fullBlock);
+            out += `\n\\begin{center}\n{\\footnotesize\\setlength{\\tabcolsep}{3pt}\n${cleanedTbl}\n}\n\\end{center}\n`;
+            continue;
+        }
+
+        // 3. List environments
+        if (
+            envName.startsWith('enumerate') || envName === 'compactenum' || envName === 'inparaenum' || envName === 'asparaenum' ||
+            envName.startsWith('itemize') || envName === 'compactitem' || envName === 'inparaitem' || envName === 'asparaitem' ||
+            envName.startsWith('description') || envName === 'compactdesc'
+        ) {
+            out += convertListEnvForLatex(envName, rawInner, depth);
+            continue;
+        }
+
+        // 4. Verbatim / code environments (avoid minted/listings dependency failures by using standard verbatim)
+        if (VERBATIM_ENVIRONMENTS.has(envName)) {
+            let bodyStart = 0;
+            const opt = consumeBalancedGroup(rawInner, bodyStart, '[', ']');
+            if (opt) bodyStart = opt.nextPos;
+            if (envName === 'minted') {
+                const lang = consumeBalancedGroup(rawInner, bodyStart, '{', '}');
+                if (lang) bodyStart = lang.nextPos;
+            }
+            const codeBody = rawInner.slice(bodyStart).replace(/^\n/, '').replace(/\n$/, '');
+            out += `\n\\begin{verbatim}\n${codeBody}\n\\end{verbatim}\n`;
+            continue;
+        }
+
+        // 5. Float / multicols / document containers (must be unwrapped inside multicols*)
+        if (
+            envName === 'table' || envName === 'table*' || envName === 'wraptable' || envName === 'sidewaystable' ||
+            envName === 'figure' || envName === 'figure*' || envName === 'wrapfigure' || envName === 'sidewaysfigure' ||
+            envName === 'multicols' || envName === 'multicols*' || envName === 'document' || envName === 'minipage' ||
+            envName === 'adjustbox' || envName === 'samepage' || envName === 'sloppypar'
+        ) {
+            let bodyStart = 0;
+            for (let k = 0; k < 2; k++) {
+                const opt = consumeBalancedGroup(rawInner, bodyStart, '[', ']');
+                if (opt) { bodyStart = opt.nextPos; continue; }
+                if (envName === 'minipage' || envName === 'multicols' || envName === 'multicols*' || envName === 'adjustbox') {
+                    const br = consumeBalancedGroup(rawInner, bodyStart, '{', '}');
+                    if (br) { bodyStart = br.nextPos; continue; }
+                }
+                break;
+            }
+            out += `\n${convertMarkdownToLatex(rawInner.slice(bodyStart).trim(), depth + 1, isInsideList)}\n`;
+            continue;
+        }
+
+        // 6. TikZ graphics embedded in question text
+        if (envName === 'tikzpicture' || envName === 'pgfpicture') {
+            out += `\n\\begin{center}\n\\resizebox{0.85\\linewidth}{!}{%\n${fullBlock}%\n}\n\\end{center}\n`;
+            continue;
+        }
+
+        // 7. Known safe text/theorem environments
+        if (KNOWN_SAFE_LATEX_TEXT_ENVS.has(envName)) {
+            let bodyStart = 0;
+            let optStr = '';
+            const opt = consumeBalancedGroup(rawInner, bodyStart, '[', ']');
+            if (opt) {
+                optStr = `[${escapePlainTextChunkToLatex(opt.content, true)}]`;
+                bodyStart = opt.nextPos;
+            }
+            const innerConverted = convertMarkdownToLatex(rawInner.slice(bodyStart).trim(), depth + 1, isInsideList);
+            out += `\n\\begin{${envName}}${optStr}\n${innerConverted}\n\\end{${envName}}\n`;
+            continue;
+        }
+
+        // 8. Box environments -> safe fbox/quote fallback so missing tcolorbox/mdframed never breaks compilation
+        if (envName === 'tcolorbox' || envName === 'mdframed' || envName === 'framed' || envName === 'shaded' || envName === 'callout') {
+            let bodyStart = 0;
+            const opt = consumeBalancedGroup(rawInner, bodyStart, '[', ']');
+            if (opt) bodyStart = opt.nextPos;
+            const innerConverted = convertMarkdownToLatex(rawInner.slice(bodyStart).trim(), depth + 1, isInsideList);
+            out += `\n\\begin{quote}\n${innerConverted}\n\\end{quote}\n`;
+            continue;
+        }
+
+        // 9. Universal safe fallback for any custom/unknown environment
+        {
+            let bodyStart = 0;
+            const opt = consumeBalancedGroup(rawInner, bodyStart, '[', ']');
+            if (opt) bodyStart = opt.nextPos;
+            out += `\n${convertMarkdownToLatex(rawInner.slice(bodyStart).trim(), depth + 1, isInsideList)}\n`;
+        }
+    }
+
+    return out;
+}
+
+const convertImageSrcToPngBase64 = (imgSrc: string): Promise<string> => {
     return new Promise((resolve, reject) => {
         const img = new Image();
-        img.crossOrigin = "Anonymous";
+        img.crossOrigin = 'Anonymous';
         img.onload = () => {
             const canvas = document.createElement('canvas');
-            canvas.width = img.width || 800;
-            canvas.height = img.height || 600;
+            canvas.width = img.naturalWidth || img.width || 800;
+            canvas.height = img.naturalHeight || img.height || 600;
             const ctx = canvas.getContext('2d');
             if (!ctx) return reject('No canvas context');
             ctx.fillStyle = '#FFFFFF';
@@ -106,89 +376,144 @@ const convertSvgToPngBase64 = (svgBase64: string): Promise<string> => {
             ctx.drawImage(img, 0, 0);
             resolve(canvas.toDataURL('image/png'));
         };
-        img.onerror = () => reject('Gagal memuat SVG untuk konversi PNG');
-        img.src = svgBase64;
+        img.onerror = () => reject('Gagal memuat gambar untuk konversi PNG');
+        img.src = imgSrc;
     });
 };
 
 export const exportQuestionsToLatexZip = async (
-    questions: Question[], 
-    _userData: UserData | null, 
-    startData: StartData, 
+    questions: Question[],
+    _userData: UserData | null,
+    startData: StartData,
     _zipFilename: string,
     customSubjectName?: string
 ) => {
     let imageCounter = 1;
-    const images: {filename: string, data: string}[] = [];
+    const images: { filename: string; data: string }[] = [];
 
-    let pgQuestions = questions.filter(q => q.type === 'multiple-choice');
-    let essayQuestions = questions.filter(q => q.type === 'essay');
+    const pgQuestions = questions.filter((q) => q.type === 'multiple-choice');
+    const essayQuestions = questions.filter((q) => q.type === 'essay');
 
     const isEn = startData?.language === 'en';
     const defaultSubj = isEn ? 'Exam Subject' : 'Nama mata pelajaran';
     const savedSubject = typeof window !== 'undefined' ? localStorage.getItem('detectedSubjectName') : null;
-    const rawSubject = customSubjectName && customSubjectName.trim() 
-        ? customSubjectName.trim() 
-        : (startData?.detectedSubjectName || savedSubject || defaultSubj);
+    const rawSubject =
+        customSubjectName && customSubjectName.trim()
+            ? customSubjectName.trim()
+            : startData?.detectedSubjectName || savedSubject || defaultSubj;
     const subjectTitle = escapeLatexText(rawSubject);
 
     let latexCode = `\\documentclass{article}
+\\usepackage[utf8]{inputenc}
+\\usepackage[T1]{fontenc}
 \\usepackage[top=1.5cm, bottom=2cm, left=2cm, right=2cm]{geometry}
 \\usepackage{graphicx}
 \\usepackage{amsmath}
 \\usepackage{amssymb}
 \\usepackage{multicol}
-\\usepackage{enumitem} 
+\\usepackage[shortlabels]{enumitem}
 \\usepackage{tikz}
 \\usepackage{pgfplots}
 \\pgfplotsset{compat=1.18}
 \\usepackage{booktabs}
 \\usepackage{tabularx}
+\\usepackage{array}
+\\IfFileExists{amsthm.sty}{\\usepackage{amsthm}}{}
+\\IfFileExists{mathtools.sty}{\\usepackage{mathtools}}{}
+\\IfFileExists{multirow.sty}{\\usepackage{multirow}}{}
+\\IfFileExists{xcolor.sty}{\\usepackage{xcolor}}{}
+\\IfFileExists{colortbl.sty}{\\usepackage{colortbl}}{}
+\\IfFileExists{cancel.sty}{\\usepackage{cancel}}{}
+\\IfFileExists{ulem.sty}{\\usepackage[normalem]{ulem}}{}
+\\IfFileExists{gensymb.sty}{\\usepackage{gensymb}}{}
+\\IfFileExists{textcomp.sty}{\\usepackage{textcomp}}{}
+\\IfFileExists{mhchem.sty}{\\usepackage[version=4]{mhchem}}{}
+\\IfFileExists{siunitx.sty}{\\usepackage{siunitx}}{}
+\\IfFileExists{physics.sty}{\\usepackage{physics}}{}
+\\IfFileExists{braket.sty}{\\usepackage{braket}}{}
+\\IfFileExists{amsthm.sty}{%
+  \\newtheorem{theorem}{Teorema}
+  \\newtheorem{teorema}{Teorema}
+  \\newtheorem{lemma}{Lema}
+  \\newtheorem{proposition}{Proposisi}
+  \\newtheorem{corollary}{Akibat}
+  \\theoremstyle{definition}
+  \\newtheorem{definition}{Definisi}
+  \\newtheorem{definisi}{Definisi}
+  \\newtheorem{example}{Contoh}
+  \\newtheorem{contoh}{Contoh}
+  \\theoremstyle{remark}
+  \\newtheorem{remark}{Catatan}
+  \\newtheorem{catatan}{Catatan}
+}{}
 \\begin{document}
 \\begin{center}
-    {\\textbf{${subjectTitle}}} 
+    {\\textbf{${subjectTitle}}}
 \\end{center}
-\\hrule 
+\\hrule
 
 
 `;
 
-    const processImageAsync = async (base64Data: string | null | undefined): Promise<string> => {
-        if (!base64Data) return '';
+    const processImageAsync = async (rawImg: string | null | undefined): Promise<string> => {
+        if (!rawImg || typeof rawImg !== 'string') return '';
+        const trimmed = rawImg.trim();
+        if (!trimmed) return '';
+
         try {
-            let finalBase64 = base64Data;
-            if (base64Data.startsWith('data:image/svg+xml')) {
-                finalBase64 = await convertSvgToPngBase64(base64Data);
+            let finalBase64 = '';
+            let ext = 'png';
+
+            if (trimmed.startsWith('<svg')) {
+                const svgDataUri = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(trimmed)))}`;
+                finalBase64 = await convertImageSrcToPngBase64(svgDataUri);
+            } else if (trimmed.startsWith('data:image/svg+xml')) {
+                finalBase64 = await convertImageSrcToPngBase64(trimmed);
+            } else if (trimmed.startsWith('data:image/png;base64,')) {
+                finalBase64 = trimmed;
+                ext = 'png';
+            } else if (trimmed.startsWith('data:image/jpeg;base64,') || trimmed.startsWith('data:image/jpg;base64,')) {
+                finalBase64 = trimmed;
+                ext = 'jpg';
+            } else if (trimmed.startsWith('data:image/')) {
+                // Convert webp/gif/etc. to PNG for pdflatex compatibility
+                finalBase64 = await convertImageSrcToPngBase64(trimmed);
+            } else if (trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('/')) {
+                finalBase64 = await convertImageSrcToPngBase64(trimmed);
+            } else {
+                return '';
             }
-            const filename = `image_${imageCounter}.png`;
+
+            if (!finalBase64 || !finalBase64.includes('base64,')) return '';
+            const filename = `image_${imageCounter}.${ext}`;
             images.push({ filename, data: finalBase64 });
             imageCounter++;
             return `\\begin{center}\n            \\includegraphics[width=0.8\\linewidth]{${filename}}\n        \\end{center}\n`;
         } catch (e) {
-            console.error("Error processing image for LaTeX", e);
+            console.warn('Skipping image for LaTeX export due to conversion error:', e);
             return '';
         }
     };
 
     if (pgQuestions.length > 0) {
         latexCode += `\\section{${isEn ? 'Multiple Choice' : 'Pilihan Ganda'}}\n`;
-        latexCode += `\\begin{multicols*}{2} \n`;
+        latexCode += `\\begin{multicols*}{2}\n`;
         latexCode += `    \\begin{enumerate}\n`;
         for (const q of pgQuestions) {
             latexCode += `        \\item ${convertMarkdownToLatex(q.question)}\n`;
-            
+
             if (q.tikzCode) {
                 const cleanTikz = cleanTikzCode(q.tikzCode);
                 if (cleanTikz) {
                     latexCode += `        \\begin{center}\n            \\resizebox{0.85\\linewidth}{!}{%\n                ${cleanTikz}%\n            }\n        \\end{center}\n`;
                 }
             } else if (q.diagram) {
-                let imgLatex = await processImageAsync(q.diagram);
+                const imgLatex = await processImageAsync(q.diagram);
                 if (imgLatex) {
                     latexCode += `        ${imgLatex}\n`;
                 }
             }
-            
+
             if (q.latexTable) {
                 const cleanTable = cleanLatexTable(q.latexTable);
                 if (cleanTable) {
@@ -197,16 +522,16 @@ export const exportQuestionsToLatexZip = async (
             }
 
             if (q.referenceContent && q.referenceType === 'image') {
-                 let refImg = await processImageAsync(q.referenceContent);
-                 if (refImg) latexCode += `        ${refImg}\n`;
+                const refImg = await processImageAsync(q.referenceContent);
+                if (refImg) latexCode += `        ${refImg}\n`;
             } else if (q.referenceContent) {
-                 latexCode += `        \\vspace{0.15cm}\n        \\begin{quote}\n        ${convertMarkdownToLatex(q.referenceContent)}\n        \\end{quote}\n        \\vspace{0.15cm}\n`;
+                latexCode += `        \\vspace{0.15cm}\n        \\begin{quote}\n        ${convertMarkdownToLatex(q.referenceContent)}\n        \\end{quote}\n        \\vspace{0.15cm}\n`;
             }
 
             if (q.choices && q.choices.length > 0) {
-                latexCode += `        \\begin{enumerate}[label=\\alph*), nosep] \n`;
+                latexCode += `        \\begin{enumerate}[label=\\alph*), nosep]\n`;
                 for (const choice of q.choices) {
-                    latexCode += `            \\item ${convertMarkdownToLatex(cleanChoiceText(choice))}\n`;
+                    latexCode += `            \\item ${convertMarkdownToLatex(cleanChoiceText(choice), 0, true)}\n`;
                 }
                 latexCode += `        \\end{enumerate}\n`;
             }
@@ -220,31 +545,31 @@ export const exportQuestionsToLatexZip = async (
         latexCode += `\\begin{enumerate}\n`;
         for (const q of essayQuestions) {
             latexCode += `    \\item ${convertMarkdownToLatex(q.question)}\n`;
-            
+
             if (q.tikzCode) {
                 const cleanTikz = cleanTikzCode(q.tikzCode);
                 if (cleanTikz) {
                     latexCode += `    \\begin{center}\n        \\resizebox{0.85\\linewidth}{!}{%\n            ${cleanTikz}%\n        }\n    \\end{center}\n`;
                 }
             } else if (q.diagram) {
-                let imgLatex = await processImageAsync(q.diagram);
+                const imgLatex = await processImageAsync(q.diagram);
                 if (imgLatex) {
                     latexCode += `    ${imgLatex}\n`;
                 }
             }
-            
+
             if (q.latexTable) {
-                 const cleanTable = cleanLatexTable(q.latexTable);
-                 if (cleanTable) {
-                     latexCode += `    \\begin{center}\n    {\\footnotesize\\setlength{\\tabcolsep}{3pt}\n    ${cleanTable}\n    }\n    \\end{center}\n`;
-                 }
+                const cleanTable = cleanLatexTable(q.latexTable);
+                if (cleanTable) {
+                    latexCode += `    \\begin{center}\n    {\\footnotesize\\setlength{\\tabcolsep}{3pt}\n    ${cleanTable}\n    }\n    \\end{center}\n`;
+                }
             }
-            
+
             if (q.referenceContent && q.referenceType === 'image') {
-                 let refImg = await processImageAsync(q.referenceContent);
-                 if (refImg) latexCode += `    ${refImg}\n`;
+                const refImg = await processImageAsync(q.referenceContent);
+                if (refImg) latexCode += `    ${refImg}\n`;
             } else if (q.referenceContent) {
-                 latexCode += `    \\vspace{0.15cm}\n    \\begin{quote}\n    ${convertMarkdownToLatex(q.referenceContent)}\n    \\end{quote}\n    \\vspace{0.15cm}\n`;
+                latexCode += `    \\vspace{0.15cm}\n    \\begin{quote}\n    ${convertMarkdownToLatex(q.referenceContent)}\n    \\end{quote}\n    \\vspace{0.15cm}\n`;
             }
         }
         latexCode += `\\end{enumerate}\n\n`;
@@ -261,7 +586,7 @@ export const exportQuestionsToLatexZip = async (
         latexCode += `\\section{${isEn ? 'Multiple Choice Answer Key' : 'Kunci Jawaban Pilihan Ganda'}}\n`;
         latexCode += `\\begin{enumerate}\n`;
         for (const q of pgQuestions) {
-            latexCode += `    \\item ${q.correctAnswer ? convertMarkdownToLatex(q.correctAnswer) : ''}\n`;
+            latexCode += `    \\item ${q.correctAnswer ? convertMarkdownToLatex(q.correctAnswer, 0, true) : ''}\n`;
         }
         latexCode += `\\end{enumerate}\n\n`;
     }
@@ -270,7 +595,7 @@ export const exportQuestionsToLatexZip = async (
         latexCode += `\\section{${isEn ? 'Essay Answer Key' : 'Kunci Jawaban Esai'}}\n`;
         latexCode += `\\begin{enumerate}\n`;
         for (const q of essayQuestions) {
-            latexCode += `    \\item ${convertMarkdownToLatex(q.correctAnswer || (isEn ? 'See explanation.' : 'Lihat pembahasan.'))}\n`;
+            latexCode += `    \\item ${convertMarkdownToLatex(q.correctAnswer || (isEn ? 'See explanation.' : 'Lihat pembahasan.'), 0, true)}\n`;
         }
         latexCode += `\\end{enumerate}\n\n`;
     }
@@ -287,17 +612,26 @@ export const exportQuestionsToLatexZip = async (
         body: JSON.stringify({
             latexCode,
             images,
-        })
+        }),
     });
 
-    const data = await response.json();
+    let data: any = null;
+    const contentType = response.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+        data = await response.json();
+    } else {
+        const rawText = await response.text();
+        throw new Error(rawText.slice(0, 300) || `HTTP ${response.status} saat kompilasi PDF`);
+    }
+
     if (data.success && data.pdfBase64) {
-        // Download PDF Base64 result
-        const pdfBlob = new Blob([new Uint8Array(atob(data.pdfBase64).split('').map(c => c.charCodeAt(0)))], {type: 'application/pdf'});
+        const pdfBlob = new Blob(
+            [new Uint8Array(atob(data.pdfBase64).split('').map((c) => c.charCodeAt(0)))],
+            { type: 'application/pdf' }
+        );
         const url = URL.createObjectURL(pdfBlob);
         const link = document.createElement('a');
         link.href = url;
-        // Penamaan file PDF: nama subjek mata pelajaran yang diinput di dalam PDF adalah nama PDF itu juga
         const sanitizedSubject = rawSubject.replace(/[/\\?%*:|"<>]/g, '_').trim() || (isEn ? 'Exam_Subject' : 'Mata_Pelajaran');
         link.download = `${sanitizedSubject}.pdf`;
         document.body.appendChild(link);

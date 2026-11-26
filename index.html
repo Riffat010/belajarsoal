@@ -264,16 +264,44 @@
       inlineMath: [['$', '$'], ['\\(', '\\)']],
       displayMath: [['$$', '$$'], ['\\[', '\\]']],
       processEscapes: true,
+      processEnvironments: true,
       environments: {
         tabular: ['\\begin{array}{#1}', '\\end{array}', 1],
         'tabular*': ['\\begin{array}{#2}', '\\end{array}', 2],
         tabularx: ['\\begin{array}{#2}', '\\end{array}', 2],
+        tabulary: ['\\begin{array}{#2}', '\\end{array}', 2],
+        longtable: ['\\begin{array}{#1}', '\\end{array}', 1],
         center: ['\\begin{array}{c}', '\\end{array}', 0],
         flushleft: ['\\begin{array}{l}', '\\end{array}', 0],
         flushright: ['\\begin{array}{r}', '\\end{array}', 0],
         table: ['', '', 0],
+        'table*': ['', '', 0],
         figure: ['', '', 0],
+        'figure*': ['', '', 0],
         minipage: ['', '', 1],
+        multicols: ['', '', 1],
+        'multicols*': ['', '', 1],
+        enumerate: ['', '', 0],
+        itemize: ['', '', 0],
+        description: ['', '', 0],
+        quote: ['', '', 0],
+        quotation: ['', '', 0],
+        verse: ['', '', 0],
+        verbatim: ['', '', 0],
+        lstlisting: ['', '', 0],
+        tcolorbox: ['', '', 0],
+        framed: ['', '', 0],
+        mdframed: ['', '', 0],
+        theorem: ['', '', 0],
+        lemma: ['', '', 0],
+        definition: ['', '', 0],
+        proposition: ['', '', 0],
+        corollary: ['', '', 0],
+        example: ['', '', 0],
+        remark: ['', '', 0],
+        proof: ['', '', 0],
+        abstract: ['', '', 0],
+        document: ['', '', 0],
       }
     },
     // Prevent MathJax from running automatically. We will control it manually from React.
@@ -284,8 +312,8 @@
     }
   };
 </script>
-<!-- 2. Muat skrip utama MathJax dari CDN -->
-<script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-svg.js"></script>
+<!-- 2. Muat skrip utama MathJax Full (mendukung seluruh paket TeX: ams, mhchem, physics, cancel, cases, mathtools, empheq, color, dll.) -->
+<script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg-full.js"></script>
 <!-- 3. Muat PDF.js dari CDN untuk pemrosesan silabus/PDF -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
 <script>
