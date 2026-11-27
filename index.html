@@ -148,30 +148,51 @@
       .explanation-content li p {
         display: inline; /* Keep paragraph text inline */
       }
-      /* MathJax Custom Global Layout Styling to Prevent Broken Word Wrapping */
+      /* MathJax Global Layout: Crisp baseline alignment, no stray vertical scrollbars, smooth horizontal scroll only on overflowing formulas */
       mjx-container {
         display: inline-block !important;
-        margin: 0 0.15em !important;
-        vertical-align: middle;
-        line-height: inherit;
-        white-space: nowrap;
+        margin: 0 0.08em !important;
+        line-height: normal;
+        overflow: visible;
       }
       mjx-container[display="true"], mjx-container[type="display"] {
         display: block !important;
         text-align: center;
-        margin: 1rem auto !important;
+        margin: 0.85rem auto !important;
+        padding: 0.25rem 0;
         overflow-x: auto;
         overflow-y: hidden;
         max-width: 100%;
-        white-space: normal;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: thin;
+      }
+      mjx-container.mjx-scrollable-inline {
+        display: block !important;
+        max-width: 100%;
+        overflow-x: auto !important;
+        overflow-y: hidden !important;
+        padding: 0.25rem 0;
+        margin: 0.3rem 0 !important;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: thin;
+      }
+      mjx-container[display="true"]::-webkit-scrollbar,
+      mjx-container.mjx-scrollable-inline::-webkit-scrollbar {
+        height: 5px;
+      }
+      mjx-container[display="true"]::-webkit-scrollbar-thumb,
+      mjx-container.mjx-scrollable-inline::-webkit-scrollbar-thumb {
+        background-color: rgba(148, 163, 184, 0.55);
+        border-radius: 9999px;
       }
       .explanation-content .mjx-container {
-        display: block; /* Make LaTeX block-level for new line */
+        display: block;
         margin-top: 0.5rem;
         margin-bottom: 0.5rem;
-        overflow-x: auto; /* Add horizontal scroll for long formulas */
-        padding-bottom: 0.5rem; /* Add some space for the scrollbar */
-        -webkit-overflow-scrolling: touch; /* Smooth scrolling on iOS */
+        overflow-x: auto;
+        overflow-y: hidden;
+        padding-bottom: 0.35rem;
+        -webkit-overflow-scrolling: touch;
       }
       /* New 3D Pushable Button Styles */
       .pushable {
@@ -265,6 +286,21 @@
       displayMath: [['$$', '$$'], ['\\[', '\\]']],
       processEscapes: true,
       processEnvironments: true,
+      macros: {
+        degree: '^{\\circ}',
+        celsius: '^{\\circ}\\mathrm{C}',
+        ohm: '\\Omega',
+        angstrom: '\\text{\\AA}',
+        R: '\\mathbb{R}',
+        N: '\\mathbb{N}',
+        Z: '\\mathbb{Z}',
+        Q: '\\mathbb{Q}',
+        C: '\\mathbb{C}',
+        dx: '\\,\\mathrm{d}x',
+        dy: '\\,\\mathrm{d}y',
+        dt: '\\,\\mathrm{d}t',
+        xlongequal: ['\\stackrel{#1}{=}', 1],
+      },
       environments: {
         tabular: ['\\begin{array}{#1}', '\\end{array}', 1],
         'tabular*': ['\\begin{array}{#2}', '\\end{array}', 2],
@@ -303,6 +339,13 @@
         abstract: ['', '', 0],
         document: ['', '', 0],
       }
+    },
+    svg: {
+      fontCache: 'none'
+    },
+    options: {
+      skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'],
+      ignoreHtmlClass: 'tex2jax_ignore'
     },
     // Prevent MathJax from running automatically. We will control it manually from React.
     startup: {

@@ -1030,8 +1030,8 @@ Pertanyaan siswa: "${textToSubmit}"`;
                                                     )}
 
                                                     {refType === 'table' && (
-                                                        <div className="overflow-x-auto py-2 flex justify-center text-center bg-white dark:bg-slate-900/30 p-2 rounded border border-slate-100 dark:border-slate-800 text-sm">
-                                                            <MathJaxComponent content={qActiveRef.referenceContent!.startsWith('$$') ? qActiveRef.referenceContent! : `$$ ${qActiveRef.referenceContent!} $$`} />
+                                                        <div className="bg-white dark:bg-slate-900/30 p-2 rounded border border-slate-100 dark:border-slate-800 text-sm">
+                                                            <LatexTableRenderer latexCode={qActiveRef.referenceContent!} />
                                                         </div>
                                                     )}
 
@@ -1174,9 +1174,9 @@ Pertanyaan siswa: "${textToSubmit}"`;
                                                         <AlertTriangle className="w-4.5 h-4.5 text-rose-600 dark:text-rose-450" />
                                                         <h4 className="font-extrabold text-xs text-rose-800 dark:text-rose-400 uppercase tracking-wide">Analisis Koreksi Jeli</h4>
                                                     </div>
-                                                    <p className="text-xs text-slate-600 dark:text-slate-350 leading-relaxed font-medium">
-                                                        {result.mistakeAnalysis || "Jawaban Anda belum cocok sepenuhnya dengan indikator atau kriteria pengerjaan soal."}
-                                                    </p>
+                                                    <div className="text-xs text-slate-600 dark:text-slate-350 leading-relaxed font-medium min-w-0">
+                                                        <MathJaxComponent content={result.mistakeAnalysis || "Jawaban Anda belum cocok sepenuhnya dengan indikator atau kriteria pengerjaan soal."} />
+                                                    </div>
                                                 </div>
                                             ) : (
                                                 /* Case 2: Correct Answer but Essay -> Detail Feedback */
@@ -1186,9 +1186,9 @@ Pertanyaan siswa: "${textToSubmit}"`;
                                                             <CheckCircle2 className="w-4.5 h-4.5 text-emerald-600 dark:text-emerald-400" />
                                                             <h4 className="font-extrabold text-xs text-emerald-800 dark:text-emerald-400 uppercase tracking-wide">Apresiasi & Catatan AI</h4>
                                                         </div>
-                                                        <p className="text-xs text-slate-600 dark:text-slate-350 leading-relaxed font-medium">
-                                                            {result.feedback}
-                                                        </p>
+                                                        <div className="text-xs text-slate-600 dark:text-slate-350 leading-relaxed font-medium min-w-0">
+                                                            <MathJaxComponent content={result.feedback} />
+                                                        </div>
                                                     </div>
                                                 )
                                             )}
@@ -1214,7 +1214,7 @@ Pertanyaan siswa: "${textToSubmit}"`;
 
                                         {isExpanded && (
                                             <div className="px-6 pb-6 pt-1 border-t border-slate-100 dark:border-slate-800/80">
-                                                <div className="text-sm text-slate-800 dark:text-slate-200 leading-relaxed font-medium prose prose-slate dark:prose-invert max-w-none break-words overflow-x-auto whitespace-pre-wrap">
+                                                <div className="text-sm text-slate-800 dark:text-slate-200 leading-relaxed font-medium prose prose-slate dark:prose-invert max-w-none break-words min-w-0">
                                                     <MathJaxComponent content={q.explanation || "Pembahasan komprehensif sedang dimuat / tidak tersedia."} />
                                                 </div>
                                             </div>
@@ -1291,7 +1291,7 @@ Pertanyaan siswa: "${textToSubmit}"`;
                                                     : 'bg-slate-950 border border-slate-850 text-slate-100 rounded-tl-none leading-relaxed'
                                             }`}
                                         >
-                                            <div className="prose prose-sm prose-invert max-w-none break-words overflow-x-auto whitespace-pre-wrap font-medium">
+                                            <div className="prose prose-sm prose-invert max-w-none break-words min-w-0 font-medium">
                                                 {isUser ? (
                                                     msg.parts[0]?.text
                                                 ) : (

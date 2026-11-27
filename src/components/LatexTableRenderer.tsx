@@ -36,7 +36,7 @@ const LatexTableRenderer: React.FC<LatexTableRendererProps> = ({ latexCode, clas
     };
 
     return (
-        <div className={`w-full overflow-x-auto py-2.5 flex justify-center ${className}`}>
+        <div className={`w-full overflow-x-auto overflow-y-hidden py-2.5 ${className}`}>
             <table className="min-w-[280px] max-w-full border-collapse border border-slate-300 dark:border-slate-600 mx-auto text-xs sm:text-sm rounded-xl overflow-hidden shadow-sm bg-white dark:bg-slate-800">
                 {headerRow.length > 0 && (
                     <thead className="bg-slate-100 dark:bg-slate-700/80 border-b-2 border-slate-300 dark:border-slate-600">

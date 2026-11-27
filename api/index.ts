@@ -592,20 +592,25 @@ app.post('/api/compile-tikz', async (req, res) => {
             .replace(/```latex/gi, '')
             .replace(/```tikz/gi, '')
             .replace(/```/g, '')
-            .replace(/\\r\\n/g, '\n')
+            .replace(/(?<!\\)\\r\\n/g, '\n')
+            .replace(/(?<!\\)\\r(?![a-zA-Z])/g, '\n')
             .replace(/\\n(?![a-zA-Z])/g, '\n')
             .trim();
 
         // Extract any extra \usetikzlibrary{...} or \usepackage{...} declared inside tikzCode into preamble
         const extraPreambleLines: string[] = [];
-        cleanTikz = cleanTikz.replace(/^\s*\\(?:usetikzlibrary|usepgfplotslibrary|usepackage|tikzset|pgfplotsset)(?:\[[^\]]*\])?\{[^}]+\}\s*$/gm, (line) => {
+        cleanTikz = cleanTikz.replace(/^\s*\\(?:usetikzlibrary|usepgfplotslibrary|usepackage|tikzset|pgfplotsset|setchemfig|definesubmol)(?:\[[^\]]*\])?\{[^}]+\}\s*$/gm, (line) => {
             extraPreambleLines.push(line.trim());
             return '';
         }).trim();
 
+        const isChemfigGraphic = /\\(?:chemfig|schemestart)\b/.test(cleanTikz);
+        const isChemScheme = /\\schemestart\b/.test(cleanTikz);
+        const standaloneOpts = isChemfigGraphic ? 'border=6pt' : 'tikz,border=6pt';
+
         let fullTex = cleanTikz;
         if (!cleanTikz.includes('\\documentclass')) {
-            fullTex = `\\documentclass[tikz,border=6pt]{standalone}
+            fullTex = `\\documentclass[${standaloneOpts}]{standalone}
 \\usepackage[utf8]{inputenc}
 \\usepackage[T1]{fontenc}
 \\usepackage{tikz}
@@ -618,6 +623,7 @@ app.post('/api/compile-tikz', async (req, res) => {
 \\IfFileExists{circuitikz.sty}{\\usepackage{circuitikz}}{}
 \\IfFileExists{siunitx.sty}{\\usepackage{siunitx}}{}
 \\IfFileExists{mhchem.sty}{\\usepackage[version=4]{mhchem}}{}
+\\IfFileExists{chemfig.sty}{\\usepackage{chemfig}}{}
 ${extraPreambleLines.join('\n')}
 \\begin{document}
 ${cleanTikz}
@@ -633,7 +639,11 @@ ${cleanTikz}
             fs.writeFileSync(path.join(tempDir, 'tikz_doc.tex'), fullTex, 'utf8');
 
             try {
-                await execAsync('latex -interaction=nonstopmode tikz_doc.tex', { cwd: tempDir, timeout: 30000, maxBuffer: 10 * 1024 * 1024 });
+                await execAsync('latex -interaction=nonstopmode -halt-on-error tikz_doc.tex', { cwd: tempDir, timeout: 30000, maxBuffer: 10 * 1024 * 1024 });
+                if (isChemScheme) {
+                    // Second pass resolves TikZ remember-picture coordinates used by \schemestart
+                    await execAsync('latex -interaction=nonstopmode -halt-on-error tikz_doc.tex', { cwd: tempDir, timeout: 30000, maxBuffer: 10 * 1024 * 1024 });
+                }
                 await execAsync('dvisvgm tikz_doc.dvi -n -o output.svg', { cwd: tempDir, timeout: 30000, maxBuffer: 10 * 1024 * 1024 });
                 const svgPath = path.join(tempDir, 'output.svg');
                 if (fs.existsSync(svgPath)) {
@@ -641,7 +651,7 @@ ${cleanTikz}
                     return res.json({ success: true, svg: svgContent });
                 }
             } catch (localErr: any) {
-                console.warn('Local TikZ compile failed, falling back to cloud compiler:', localErr?.message?.slice(0, 200));
+                console.warn('Local TikZ/Chemfig compile failed, falling back to cloud compiler:', localErr?.message?.slice(0, 200));
             }
         }
 

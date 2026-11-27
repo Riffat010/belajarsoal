@@ -4,8 +4,8 @@
  * theorems, code, alignment, math, and custom environments), and rendering clean HTML.
  */
 
-// Regex for known LaTeX & TikZ commands that legitimately begin with \n
-const KNOWN_LATEX_N_COMMANDS = /\\(nabla|natural|nearrow|neg|neq|ne|newline|newpage|ni|nocite|node|nodes|noindent|normalsize|north|not|notin|nu|null|number|numbers|nwarrow|nexists|ngeq|nleq|ngtr|nless|nmid|nparallel|nsubset|nsupset|nsubseteq|nsupseteq|nleftarrow|nrightarrow|nLeftarrow|nRightarrow|nleftrightarrow|nLeftrightarrow|nvdash|nvDash|newtheorem|newcommand|newenvironment|nolimits|nonumber|nobreak|nopagebreak|normalfont|norm)\b/g;
+// Regex for known LaTeX & TikZ commands that legitimately begin with lowercase \n
+const KNOWN_LATEX_N_COMMANDS = /\\(nabla|natural|nearrow|neg|neq|ne|newline|newpage|ni|nocite|node|nodes|noindent|normalsize|north|not|notin|nu|null|number|numbers|nwarrow|nexists|ngeq|nleq|ngtr|nless|nmid|nparallel|nsubset|nsupset|nsubseteq|nsupseteq|nleftarrow|nrightarrow|nLeftarrow|nRightarrow|nleftrightarrow|nLeftrightarrow|nvdash|nvDash|nVdash|nVDash|newtheorem|newcommand|newenvironment|nolimits|nonumber|nobreak|nobreakspace|nopagebreak|normalfont|norm|num|notag|ncong|nsim|nshortmid|nshortparallel|ntriangleleft|ntriangleright|ntrianglelefteq|ntrianglerighteq|nwsearrow|name)\b/g;
 
 /**
  * Top-level display/inline math environments supported natively by MathJax & LaTeX
@@ -122,24 +122,37 @@ const SIZE_FONT_ENV_CLASSES: Record<string, string> = {
 
 /**
  * Normalizes literal backslash-n sequences ("\n" or "\\n" as characters) into
- * real newline characters (\n), while protecting valid LaTeX commands (e.g. \nabla, \neq, \nu).
+ * real newline characters (\n), while strictly protecting valid LaTeX commands
+ * starting with \r (\rightarrow, \rightleftharpoons, \right, \rho, \mathrm, etc.)
+ * and \n (\nabla, \neq, \nu, \num, \N, \\Na, etc.), and recovering control chars
+ * (\r, \t, \f, \b) if single-escaped LaTeX was parsed by JSON.parse.
  */
 export function cleanUnescapedNewlines(text: string): string {
     if (!text || typeof text !== 'string') return '';
 
-    // 1. Standardize carriage returns
-    let cleaned = text.replace(/\\r\\n/g, '\n').replace(/\\r/g, '\n').replace(/\r\n|\r/g, '\n');
+    // 0. Recover ASCII control characters produced when single-escaped LaTeX commands were parsed by JSON.parse
+    let cleaned = text
+        .replace(/\r(?=(?:ight|ho\b|angle\b|ceil\b|floor\b|agged|enew|aisebox\b|ule\b|ef\b|eset))/g, '\\r')
+        .replace(/\t(?=(?:ext\s*\{|ext(?:bf|it|rm|sf|tt|sc|sl|up|md|normal|superscript|subscript|degree|celsius|ohm|mu|color|bullet|endash|emdash)\b|imes\b|heta\b|au\b|riangle|ilde\b|frac\b|oprule\b|abular|ikz|colorbox\b|an\b|anh\b|o\b(?=\s*[\\a-zA-Z0-9\{\(])))/g, '\\t')
+        .replace(/\f(?=(?:rac\b|orall\b|lat\b|lush|ootnote\b|box\b|ramed\b|ootnotesize\b))/g, '\\f')
+        .replace(/[\b](?=(?:egin\b|eta\b|ar\b|inom\b|ig|matrix\b|oxed\b|ullet\b|ot\b|ackslash\b|oldsymbol\b|f\b|fseries\b|ottomrule\b|igskip\b|reak\b|raket\b))/g, '\\b');
 
-    // 2. Protect legitimate LaTeX commands starting with \n
+    // 1. Standardize real CR/LF and literal \r\n or standalone \r (NEVER touch LaTeX commands like \rightarrow, \right, \rho)
+    cleaned = cleaned
+        .replace(/(?<!\\)\\r\\n/g, '\n')
+        .replace(/(?<!\\)\\r(?![a-zA-Z])/g, '\n')
+        .replace(/\r\n|\r/g, '\n');
+
+    // 2. Protect legitimate LaTeX commands starting with lowercase \n
     const preservedCmds: string[] = [];
     cleaned = cleaned.replace(KNOWN_LATEX_N_COMMANDS, (match) => {
         preservedCmds.push(match);
         return `__PRESERVED_LATEX_N_${preservedCmds.length - 1}__`;
     });
 
-    // 3. Replace double backslash n ("\\n") and single backslash n ("\n") literals
-    cleaned = cleaned.replace(/\\\\n/gi, '\n');
-    cleaned = cleaned.replace(/\\n/gi, '\n');
+    // 3. Replace literal "\\n" and "\n" (case-sensitive so \N and \\Na are never corrupted)
+    cleaned = cleaned.replace(/\\\\n(?![a-zA-Z])/g, '\n');
+    cleaned = cleaned.replace(/(?<!\\)\\n/g, '\n');
 
     // 4. Restore preserved LaTeX commands
     cleaned = cleaned.replace(/__PRESERVED_LATEX_N_(\d+)__/g, (_, idx) => preservedCmds[Number(idx)] || '');
@@ -822,21 +835,63 @@ export function convertLatexEnvironmentsToHtml(input: string, depth: number = 0)
         return '';
     });
 
+    // Strip structural chemistry commands (\schemestart...\schemestop and \chemfig[...]{...})
+    // which are compiled into images by the graphic pipeline and not supported by MathJax
+    if (depth === 0) {
+        out = stripChemfigCommands(out);
+    }
+
+    return out;
+}
+
+/**
+ * Strips `\schemestart ... \schemestop` and `\chemfig[...]{...}` blocks from text
+ * so MathJax never renders undefined control sequence errors for compiled chemical structures.
+ */
+export function stripChemfigCommands(text: string): string {
+    if (!text || (!text.includes('\\chemfig') && !text.includes('\\schemestart'))) return text || '';
+
+    // 1. Strip \schemestart ... \schemestop
+    let res = text.replace(/\\schemestart\b[\s\S]*?\\schemestop\b/g, '');
+
+    // 2. Strip \chemfig[opt]{balanced_arg}
+    let out = '';
+    let cursor = 0;
+    const chemfigRegex = /\\chemfig\b/g;
+    while (cursor < res.length) {
+        chemfigRegex.lastIndex = cursor;
+        const m = chemfigRegex.exec(res);
+        if (!m) {
+            out += res.slice(cursor);
+            break;
+        }
+        out += res.slice(cursor, m.index);
+        let pos = m.index + m[0].length;
+        const opt = consumeBalancedGroup(res, pos, '[', ']');
+        if (opt) pos = opt.nextPos;
+        const arg = consumeBalancedGroup(res, pos, '{', '}');
+        if (arg) {
+            cursor = arg.nextPos;
+        } else {
+            cursor = pos;
+        }
+    }
     return out;
 }
 
 /**
  * Splits a string into protected segments (math delimiters, math environments, HTML tags, pre/code blocks)
  * and unprotected plain-text segments so transformations NEVER corrupt math or HTML markup.
+ * Properly respects escaped `\$` so currency/literal dollar signs never mis-pair math delimiters.
  */
-function splitProtectedSegments(text: string): { isProtected: boolean; value: string }[] {
+export function splitProtectedSegments(text: string): { isProtected: boolean; value: string }[] {
     const segments: { isProtected: boolean; value: string }[] = [];
     const mathEnvNames = Array.from(ALL_MATH_ENVIRONMENTS)
         .map(n => n.replace(/\*/g, '\\*'))
         .join('|');
 
     const protectedRegex = new RegExp(
-        `(<pre\\b[\\s\\S]*?<\\/pre>|<code\\b[\\s\\S]*?<\\/code>|\\$\\$[\\s\\S]*?\\$\\$|\\\\\\[[\\s\\S]*?\\\\\\]|\\\\\\([\\s\\S]*?\\\\\\)|\\$[^\\$\\n]+?\\$|\\\\begin\\{(${mathEnvNames})\\}[\\s\\S]*?\\\\end\\{\\2\\}|<[^>]+>)`,
+        `(<pre\\b[\\s\\S]*?<\\/pre>|<code\\b[\\s\\S]*?<\\/code>|(?<!\\\\)\\$\\$[\\s\\S]*?(?<!\\\\)\\$\\$|\\\\\\[[\\s\\S]*?\\\\\\]|\\\\\\([\\s\\S]*?\\\\\\)|(?<!\\\\)\\$(?!\\$)(?:\\\\.|[^$\\\\\\n])+?(?<!\\\\)\\$|\\\\begin\\{(${mathEnvNames})\\}[\\s\\S]*?\\\\end\\{\\2\\}|<[^>]+>)`,
         'g'
     );
 
@@ -856,43 +911,277 @@ function splitProtectedSegments(text: string): { isProtected: boolean; value: st
 }
 
 /**
- * Utility function to automatically detect naked mathematical variables (e.g. v_A, t_B, x_1, P_0, E_k, x^2, 10^5, 30^\circ),
- * naked LaTeX commands (\frac{1}{2}, \alpha, \sqrt{x}), or ratios/equations without math delimiters ($),
+ * Converts siunitx unit tokens (e.g. `\kilo\joule\per\mol`, `\m\per\s\squared`, `\celsius`)
+ * into MathJax-compatible TeX math markup.
+ */
+function convertSiunitxUnitToTex(rawUnit: string): string {
+    if (!rawUnit) return '';
+    let u = rawUnit.trim();
+
+    // Handle \tothe{n} first
+    u = u.replace(/\\tothe\{([^}]+)\}/g, '^{$1}');
+    u = u.replace(/\\squared\b/g, '^2');
+    u = u.replace(/\\cubed\b/g, '^3');
+    u = u.replace(/\\per\b/g, '/');
+    u = u.replace(/\\cdot\b/g, '\\cdot ');
+
+    // Special symbols
+    u = u
+        .replace(/\\degreeCelsius\b|\\celsius\b/g, '^{\\circ}\\mathrm{C}')
+        .replace(/\\degree\b/g, '^{\\circ}')
+        .replace(/\\ohm\b/g, '\\Omega')
+        .replace(/\\angstrom\b/g, '\\text{\\AA}')
+        .replace(/\\micro\b/g, '\\mu ')
+        .replace(/\\percent\b/g, '\\%');
+
+    // Prefixes
+    const prefixMap: Record<string, string> = {
+        giga: 'G', mega: 'M', kilo: 'k', hecto: 'h', deca: 'da',
+        deci: 'd', centi: 'c', milli: 'm', nano: 'n', pico: 'p', femto: 'f',
+    };
+    u = u.replace(/\\(giga|mega|kilo|hecto|deca|deci|centi|milli|nano|pico|femto)\b/g, (_, p) => `\\mathrm{${prefixMap[p] || p}}`);
+
+    // Common SI & Chemistry units
+    const unitMap: Record<string, string> = {
+        kilogram: 'kg', gram: 'g', metre: 'm', meter: 'm', second: 's',
+        mole: 'mol', mol: 'mol', litre: 'L', liter: 'L', L: 'L',
+        joule: 'J', kelvin: 'K', pascal: 'Pa', newton: 'N', watt: 'W',
+        volt: 'V', ampere: 'A', hertz: 'Hz', coulomb: 'C', farad: 'F',
+        tesla: 'T', henry: 'H', lumen: 'lm', lux: 'lx', becquerel: 'Bq',
+        molar: 'M', atmosphere: 'atm', atm: 'atm', bar: 'bar', mmHg: 'mmHg',
+        hour: 'h', minute: 'min', day: 'd', year: 'yr',
+        m: 'm', g: 'g', s: 's', J: 'J', K: 'K', N: 'N', W: 'W', V: 'V', A: 'A', Pa: 'Pa', Hz: 'Hz', M: 'M',
+    };
+    u = u.replace(/\\(kilogram|gram|metre|meter|second|mole|mol|litre|liter|joule|kelvin|pascal|newton|watt|volt|ampere|hertz|coulomb|farad|tesla|henry|lumen|lux|becquerel|molar|atmosphere|atm|bar|mmHg|hour|minute|day|year|Pa|Hz|L|m|g|s|J|K|N|W|V|A|M)\b/g, (_, unit) => `\\mathrm{${unitMap[unit] || unit}}`);
+
+    // Collapse adjacent \mathrm{k}\mathrm{J} -> \mathrm{kJ}
+    let prev = '';
+    while (prev !== u) {
+        prev = u;
+        u = u.replace(/\\mathrm\{([^{}]+)\}\s*\\mathrm\{([^{}]+)\}/g, '\\mathrm{$1$2}');
+    }
+
+    // Wrap plain letter-only unit text (like "kJ/mol" or "g/cm^3") cleanly in \mathrm{...}
+    if (!u.includes('\\')) {
+        u = u.replace(/[A-Za-z]+/g, (letters) => `\\mathrm{${letters}}`);
+    }
+
+    return u.trim();
+}
+
+function formatSiunitxNumber(rawNum: string): string {
+    const trimmed = (rawNum || '').trim();
+    const sciMatch = trimmed.match(/^([+-]?\d+(?:[.,]\d+)?)[eE]([+-]?\d+)$/);
+    if (sciMatch) {
+        const mantissa = sciMatch[1].replace(',', '{,}');
+        return `${mantissa} \\times 10^{${sciMatch[2]}}`;
+    }
+    return trimmed.replace(/(\d),(\d)/g, '$1{,}$2');
+}
+
+/**
+ * Normalizes `siunitx` commands (`\SI`, `\qty`, `\si`, `\unit`, `\num`) into MathJax-compatible TeX.
+ * Works both inside existing math delimiters and outside math mode (wrapping with `$...$` when outside).
+ */
+export function normalizeSiunitxCommands(text: string): string {
+    if (!text || !/\\(?:SI|qty|si|unit|num)\b/.test(text)) return text || '';
+
+    const transformChunk = (chunk: string, insideMath: boolean): string => {
+        if (!/\\(?:SI|qty|si|unit|num)\b/.test(chunk)) return chunk;
+        const wrap = (tex: string) => (insideMath ? tex : `$${tex}$`);
+
+        let out = '';
+        let cursor = 0;
+        const cmdRegex = /\\(SI|qty|si|unit|num)\b/g;
+
+        while (cursor < chunk.length) {
+            cmdRegex.lastIndex = cursor;
+            const m = cmdRegex.exec(chunk);
+            if (!m) {
+                out += chunk.slice(cursor);
+                break;
+            }
+            out += chunk.slice(cursor, m.index);
+            const cmd = m[1];
+            let pos = m.index + m[0].length;
+            const opt = consumeBalancedGroup(chunk, pos, '[', ']');
+            if (opt) pos = opt.nextPos;
+
+            if (cmd === 'SI' || cmd === 'qty') {
+                const valArg = consumeBalancedGroup(chunk, pos, '{', '}');
+                const unitArg = valArg ? consumeBalancedGroup(chunk, valArg.nextPos, '{', '}') : null;
+                if (valArg && unitArg) {
+                    const numTex = formatSiunitxNumber(valArg.content);
+                    const unitTex = convertSiunitxUnitToTex(unitArg.content);
+                    out += wrap(`${numTex}\\,${unitTex}`);
+                    cursor = unitArg.nextPos;
+                    continue;
+                }
+            } else if (cmd === 'si' || cmd === 'unit') {
+                const unitArg = consumeBalancedGroup(chunk, pos, '{', '}');
+                if (unitArg) {
+                    const unitTex = convertSiunitxUnitToTex(unitArg.content);
+                    out += wrap(unitTex);
+                    cursor = unitArg.nextPos;
+                    continue;
+                }
+            } else if (cmd === 'num') {
+                const numArg = consumeBalancedGroup(chunk, pos, '{', '}');
+                if (numArg) {
+                    out += wrap(formatSiunitxNumber(numArg.content));
+                    cursor = numArg.nextPos;
+                    continue;
+                }
+            }
+
+            // Fallback if arguments missing
+            out += m[0];
+            cursor = m.index + m[0].length;
+        }
+        return out;
+    };
+
+    return splitProtectedSegments(text)
+        .map((seg) => {
+            if (!seg.isProtected) {
+                return transformChunk(seg.value, false);
+            }
+            if (
+                seg.value.startsWith('$') ||
+                seg.value.startsWith('\\(') ||
+                seg.value.startsWith('\\[') ||
+                seg.value.startsWith('\\begin{')
+            ) {
+                return transformChunk(seg.value, true);
+            }
+            return seg.value;
+        })
+        .join('');
+}
+
+/**
+ * Sanitizes a protected math segment before inserting it into the DOM via innerHTML:
+ * - Escapes `<` and `>` into `&lt;` and `&gt;` so HTML never eats inequalities (`$0 < x < 5$`) or mhchem arrows (`$\ce{A <=> B}$`)
+ * - Escapes unescaped `%` into `\%` so TeX doesn't treat `%` as a comment that truncates the rest of the formula
+ */
+export function sanitizeMathSegmentForDom(mathSeg: string): string {
+    if (!mathSeg) return '';
+    let s = mathSeg;
+    // Escape unescaped % (respecting even vs odd preceding backslashes)
+    s = s.replace(/(^|[^\\])((?:\\\\)*)%/g, '$1$2\\%');
+    // Escape < and > so browser HTML parser passes literal < and > to MathJax text nodes
+    s = s.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return s;
+}
+
+const NON_MATH_LATEX_CMD_REGEX = /^\\(textbf|textit|text|textrm|textsf|texttt|textsc|textsl|textup|textmd|textnormal|textsuperscript|textsubscript|textdegree|textcelsius|textohm|textmu|textbullet|textendash|textemdash|underline|emph|sout|st|bf|it|tt|sf|rm|sc|sl|textcolor|color|colorbox|fbox|framebox|mbox|makebox|parbox|begin|end|hline|cline|toprule|midrule|bottomrule|cmidrule|multicolumn|multirow|item|task|par|noindent|newline|break|linebreak|pagebreak|newpage|clearpage|vspace|hspace|smallskip|medskip|bigskip|quad|qquad|centering|raggedright|raggedleft|flushleft|flushright|hfill|vfill|hrule|vrule|caption|label|ref|eqref|pageref|cite|footnote|section|subsection|subsubsection|paragraph|subparagraph|chapter|part|title|author|date|maketitle|tableofcontents|documentclass|usepackage|setlength|renewcommand|newcommand|arraystretch|tabcolsep|footnotesize|small|tiny|scriptsize|normalsize|large|Large|LARGE|huge|Huge|arabic|alph|Alph|roman|Roman|labelitemi|labelenumi|State|Require|Ensure|If|ElsIf|Else|EndIf|For|EndFor|While|EndWhile|Return|Procedure|EndProcedure|Function|EndFunction|includegraphics|resizebox|scalebox|rotatebox|url|href|vdots|ldots|dots|chemfig|schemestart|schemestop|setchemfig|definesubmol)$/;
+
+/**
+ * Scans an unprotected plain-text segment for naked LaTeX math/chemistry commands
+ * (e.g. `\ce{Fe^{2+} + MnO4^{-}}`, `\frac{\sqrt{2}}{2}`, `\alpha`) using balanced-brace
+ * consumption so nested braces are never chopped off.
+ */
+function wrapNakedLatexCommandsBalanced(plain: string): string {
+    if (!plain || !plain.includes('\\')) return plain;
+
+    let out = '';
+    let cursor = 0;
+    const cmdRegex = /\\[a-zA-Z]+\b/g;
+
+    while (cursor < plain.length) {
+        cmdRegex.lastIndex = cursor;
+        const m = cmdRegex.exec(plain);
+        if (!m) {
+            out += plain.slice(cursor);
+            break;
+        }
+
+        const cmdName = m[0];
+        if (NON_MATH_LATEX_CMD_REGEX.test(cmdName)) {
+            out += plain.slice(cursor, m.index + cmdName.length);
+            cursor = m.index + cmdName.length;
+            continue;
+        }
+
+        // Do not wrap if immediately preceded by an unescaped `$` (prevents accidental `$$`)
+        if (m.index > 0 && plain[m.index - 1] === '$') {
+            out += plain.slice(cursor, m.index + cmdName.length);
+            cursor = m.index + cmdName.length;
+            continue;
+        }
+
+        out += plain.slice(cursor, m.index);
+        let pos = m.index + cmdName.length;
+
+        // Greedily consume balanced `{...}`, `[...]`, and `^...` / `_...` attached to this command
+        while (pos < plain.length) {
+            const ch = plain[pos];
+            if (ch === '{') {
+                const grp = consumeBalancedGroup(plain, pos, '{', '}');
+                if (grp) { pos = grp.nextPos; continue; }
+                break;
+            }
+            if (ch === '[') {
+                const opt = consumeBalancedGroup(plain, pos, '[', ']');
+                if (opt) { pos = opt.nextPos; continue; }
+                break;
+            }
+            if ((ch === '^' || ch === '_') && pos + 1 < plain.length) {
+                const nextCh = plain[pos + 1];
+                if (nextCh === '{') {
+                    const grp = consumeBalancedGroup(plain, pos + 1, '{', '}');
+                    if (grp) { pos = grp.nextPos; continue; }
+                    break;
+                }
+                const tok = plain.slice(pos + 1).match(/^(?:\\[a-zA-Z]+|[a-zA-Z0-9\-+])/);
+                if (tok) {
+                    pos += 1 + tok[0].length;
+                    continue;
+                }
+                break;
+            }
+            break;
+        }
+
+        const fullCmd = plain.slice(m.index, pos);
+        out += `$${fullCmd}$`;
+        cursor = pos;
+    }
+
+    return out;
+}
+
+/**
+ * Utility function to automatically detect naked mathematical variables (e.g. v_A, t_B, x_1, P_0, E_k, x^2, 10^5, 30^\circ, Ca(OH)_2),
+ * naked LaTeX commands (\ce{...}, \frac{1}{2}, \alpha, \sqrt{x}), and `siunitx` units (\SI, \qty, \si, \unit, \num),
  * and wrap them in inline LaTeX dollar signs ($...$) while strictly preserving existing math blocks,
- * math environments, and HTML tags.
+ * math environments, and HTML tags without ever creating stray `$$`.
  */
 export function autoFormatMathInText(text: string): string {
     if (!text || typeof text !== 'string') return '';
 
-    let cleanedText = cleanUnescapedNewlines(text);
+    let result = cleanUnescapedNewlines(text);
 
-    function replaceOutsideProtected(str: string, regex: RegExp, replacer: (...args: any[]) => string): string {
+    // 0. Normalize siunitx commands (\SI, \qty, \si, \unit, \num) both inside and outside math
+    result = normalizeSiunitxCommands(result);
+
+    function replaceOutsideProtected(str: string, transform: (plain: string) => string): string {
         return splitProtectedSegments(str)
-            .map(seg => (seg.isProtected ? seg.value : seg.value.replace(regex, replacer)))
+            .map(seg => (seg.isProtected ? seg.value : transform(seg.value)))
             .join('');
     }
 
-    let result = cleanedText;
+    // 1. Detect naked math/chemistry LaTeX commands with balanced-brace support FIRST
+    //    (so \ce{Fe^{2+} + MnO4^{-}} is wrapped as one block before variable detection runs)
+    result = replaceOutsideProtected(result, wrapNakedLatexCommandsBalanced);
 
-    // 1. Detect naked variables or numbers with subscripts or superscripts
-    const nakedVarRegex = /(?<![a-zA-Z0-9_\\])([a-zA-Z0-9]+(?:_(?:[a-zA-Z0-9]+|\{[^{}]+\})|\^(?:[a-zA-Z0-9\-+]+|\{[^{}]+\}|\\[a-zA-Z]+))+)(?![a-zA-Z0-9_\\])/g;
-    result = replaceOutsideProtected(result, nakedVarRegex, (match) => `$${match}$`);
+    // 2. Detect naked variables, chemical formulas with parentheses (e.g. Ca(OH)_2), or numbers with subscripts/superscripts
+    const nakedVarRegex = /(?<![a-zA-Z0-9_\\$])(?:[A-Z][a-z]?(?:\([A-Za-z0-9]+\))+|[a-zA-Z0-9]+)(?:_(?:[a-zA-Z0-9]+|\{[^{}]+\})|\^(?:[a-zA-Z0-9\-+]+|\{[^{}]+\}|\\[a-zA-Z]+))+(?![a-zA-Z0-9_\\$])/g;
+    result = replaceOutsideProtected(result, (plain) => plain.replace(nakedVarRegex, (match) => `$${match}$`));
 
-    // 2. Detect naked math LaTeX commands outside math mode (strictly excluding document/text/layout commands)
-    const nonMathLatexCmdRegex = /^\\(textbf|textit|text|textrm|textsf|texttt|textsc|textsl|textup|textmd|textnormal|textsuperscript|textsubscript|textdegree|textcelsius|textohm|textmu|textbullet|textendash|textemdash|underline|emph|sout|st|bf|it|tt|sf|rm|sc|sl|textcolor|color|colorbox|fbox|framebox|mbox|makebox|parbox|begin|end|hline|cline|toprule|midrule|bottomrule|cmidrule|multicolumn|multirow|item|task|par|noindent|newline|break|linebreak|pagebreak|newpage|clearpage|vspace|hspace|smallskip|medskip|bigskip|quad|qquad|centering|raggedright|raggedleft|flushleft|flushright|hfill|vfill|hrule|vrule|caption|label|ref|eqref|pageref|cite|footnote|section|subsection|subsubsection|paragraph|subparagraph|chapter|part|title|author|date|maketitle|tableofcontents|documentclass|usepackage|setlength|renewcommand|newcommand|arraystretch|tabcolsep|footnotesize|small|tiny|scriptsize|normalsize|large|Large|LARGE|huge|Huge|arabic|alph|Alph|roman|Roman|labelitemi|labelenumi|State|Require|Ensure|If|ElsIf|Else|EndIf|For|EndFor|While|EndWhile|Return|Procedure|EndProcedure|Function|EndFunction|includegraphics|resizebox|scalebox|rotatebox|url|href|vdots|ldots|dots)$/;
-
-    const nakedLatexCmd = /(\\[a-zA-Z]+\b(?:\{[^{}]*\}|\[[^\]]*\]|\^[a-zA-Z0-9]+|_[a-zA-Z0-9]+)*)/g;
-    result = replaceOutsideProtected(result, nakedLatexCmd, (match) => {
-        const cmdNameMatch = match.match(/^(\\[a-zA-Z]+)/);
-        if (cmdNameMatch && nonMathLatexCmdRegex.test(cmdNameMatch[1])) {
-            return match;
-        }
-        return `$${match}$`;
-    });
-
-    // 3. Merge adjacent math blocks separated by ratios (:) or equal signs
-    result = result.replace(/\$([^\$]+)\$\s*:\s*\$([^\$]+)\$/g, '$$$1 : $2$$');
-    result = result.replace(/\$([^\$]+)\$\s*=\s*([0-9\s:/\\.-]+?)(?=\s+(?:dan|atau|maka|dengan|adalah|\)|$)|$)/g, '$$$1 = $2$$');
+    // 3. Merge adjacent inline math blocks separated by ratios (:) or simple equal signs (NEVER touching $$ display blocks)
+    result = result.replace(/(?<!\$)\$([^$\n]+)\$(?!\$)\s*:\s*(?<!\$)\$([^$\n]+)\$(?!\$)/g, '$$$1 : $2$$');
+    result = result.replace(/(?<!\$)\$([^$\n]+)\$(?!\$)\s*=\s*([0-9]+(?:[.,][0-9]+)?(?:\s*[:/]\s*[0-9]+(?:[.,][0-9]+)?)?)(?=\s+(?:dan|atau|maka|dengan|adalah|\)|$)|$)/g, '$$$1 = $2$$');
 
     return result;
 }

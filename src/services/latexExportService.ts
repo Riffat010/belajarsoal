@@ -30,7 +30,7 @@ function escapeLatexText(text: string): string {
 const TIKZ_LIBRARIES_LINE =
     '\\usetikzlibrary{arrows,arrows.meta,calc,positioning,shapes,shapes.geometric,shapes.misc,decorations.pathmorphing,decorations.markings,decorations.pathreplacing,patterns,angles,quotes,intersections,fit,backgrounds,matrix,trees,automata}';
 
-const TIKZ_ENV_REGEX = /\\begin\s*\{\s*(tikzpicture|circuitikz|pgfpicture)\s*\}/i;
+const TIKZ_ENV_REGEX = /\\begin\s*\{\s*(tikzpicture|circuitikz|pgfpicture)\s*\}|\\schemestart\b|\\chemfig(?:\[[^\]]*\])?\s*\{/i;
 
 export function hasTikzEnvironment(code: string | null | undefined): boolean {
     if (!code || typeof code !== 'string') return false;
@@ -38,7 +38,44 @@ export function hasTikzEnvironment(code: string | null | undefined): boolean {
 }
 
 /**
- * Extracts the first TikZ/Circuitikz/PGF environment embedded inside arbitrary text
+ * Finds the first TikZ/Circuitikz/PGF environment, `\schemestart...\schemestop`, or `\chemfig[...]{...}`
+ * in `normalized` and returns its start/end indices.
+ */
+function findFirstGraphicSpan(normalized: string): { start: number; end: number } | null {
+    // 1. \begin{tikzpicture|circuitikz|pgfpicture} ... \end{...}
+    const envMatch = /\\begin\s*\{\s*(tikzpicture|circuitikz|pgfpicture)\s*\}/i.exec(normalized);
+    if (envMatch) {
+        const envName = envMatch[1];
+        const afterBegin = envMatch.index + envMatch[0].length;
+        const endMatch = findMatchingEnvEnd(normalized, envName, afterBegin);
+        if (endMatch) {
+            return { start: envMatch.index, end: endMatch.endFinish };
+        }
+    }
+
+    // 2. \schemestart ... \schemestop (takes precedence over inner \chemfig)
+    const schemeMatch = /\\schemestart\b[\s\S]*?\\schemestop\b/.exec(normalized);
+    if (schemeMatch) {
+        return { start: schemeMatch.index, end: schemeMatch.index + schemeMatch[0].length };
+    }
+
+    // 3. \chemfig[opt]{balanced_braces}
+    const chemfigMatch = /\\chemfig\b/.exec(normalized);
+    if (chemfigMatch) {
+        let pos = chemfigMatch.index + chemfigMatch[0].length;
+        const opt = consumeBalancedGroup(normalized, pos, '[', ']');
+        if (opt) pos = opt.nextPos;
+        const arg = consumeBalancedGroup(normalized, pos, '{', '}');
+        if (arg) {
+            return { start: chemfigMatch.index, end: arg.nextPos };
+        }
+    }
+
+    return null;
+}
+
+/**
+ * Extracts the first TikZ/Circuitikz/PGF environment or Chemfig structure/scheme embedded inside arbitrary text
  * (e.g. a question string) while preserving nested environments such as scope/axis.
  */
 export function extractEmbeddedTikz(text: string): { tikzCode: string | null; cleanedText: string } {
@@ -46,18 +83,12 @@ export function extractEmbeddedTikz(text: string): { tikzCode: string | null; cl
         return { tikzCode: null, cleanedText: text || '' };
     }
     const normalized = cleanUnescapedNewlines(text);
-    const match = /\\begin\s*\{\s*(tikzpicture|circuitikz|pgfpicture)\s*\}/i.exec(normalized);
-    if (!match) {
+    const span = findFirstGraphicSpan(normalized);
+    if (!span) {
         return { tikzCode: null, cleanedText: text };
     }
-    const envName = match[1];
-    const afterBegin = match.index + match[0].length;
-    const endMatch = findMatchingEnvEnd(normalized, envName, afterBegin);
-    if (!endMatch) {
-        return { tikzCode: null, cleanedText: text };
-    }
-    const tikzCode = normalized.slice(match.index, endMatch.endFinish).trim();
-    const cleanedText = (normalized.slice(0, match.index) + '\n' + normalized.slice(endMatch.endFinish))
+    const tikzCode = normalized.slice(span.start, span.end).trim();
+    const cleanedText = (normalized.slice(0, span.start) + '\n' + normalized.slice(span.end))
         .replace(/\n{3,}/g, '\n\n')
         .trim();
     return { tikzCode, cleanedText };
@@ -71,21 +102,16 @@ function extractTikzParts(code: string): { body: string; extraPreamble: string }
         .trim();
 
     const preambleLines: string[] = [];
-    const preambleRegex = /^\\(?:usetikzlibrary|usepgfplotslibrary|usepackage|tikzset|pgfplotsset)\b[^\n]*$/gm;
+    const preambleRegex = /^\\(?:usetikzlibrary|usepgfplotslibrary|usepackage|tikzset|pgfplotsset|setchemfig|definesubmol)\b[^\n]*$/gm;
     let pm: RegExpExecArray | null;
     while ((pm = preambleRegex.exec(cleaned)) !== null) {
         preambleLines.push(pm[0].trim());
     }
 
-    const envMatch = /\\begin\s*\{\s*(tikzpicture|circuitikz|pgfpicture)\s*\}/i.exec(cleaned);
     let body = cleaned;
-    if (envMatch) {
-        const envName = envMatch[1];
-        const afterBegin = envMatch.index + envMatch[0].length;
-        const endMatch = findMatchingEnvEnd(cleaned, envName, afterBegin);
-        if (endMatch) {
-            body = cleaned.slice(envMatch.index, endMatch.endFinish).trim();
-        }
+    const span = findFirstGraphicSpan(cleaned);
+    if (span) {
+        body = cleaned.slice(span.start, span.end).trim();
     }
 
     return { body, extraPreamble: preambleLines.join('\n') };
@@ -268,8 +294,8 @@ function convertMarkdownToLatex(text: string, depth: number = 0, isInsideList: b
     let out = '';
     let cursor = 0;
 
-    // Match either a math block ($$...$$, \[...\], \(...\), $...$) or \begin{envName}
-    const tokenRegex = /(\$\$[\s\S]*?\$\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\$[^\$\n]+?\$|\\begin\s*\{([a-zA-Z0-9_*-]+)\})/g;
+    // Match either a math block ($$...$$, \[...\], \(...\), $...$), \schemestart...\schemestop, \chemfig, or \begin{envName}
+    const tokenRegex = /((?<!\\)\$\$[\s\S]*?(?<!\\)\$\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|(?<!\\)\$(?!\$)(?:\\.|[^$\\\n])+?(?<!\\)\$|\\schemestart\b[\s\S]*?\\schemestop\b|\\chemfig\b|\\begin\s*\{([a-zA-Z0-9_*-]+)\})/g;
 
     while (cursor < normalized.length) {
         tokenRegex.lastIndex = cursor;
@@ -287,9 +313,25 @@ function convertMarkdownToLatex(text: string, depth: number = 0, isInsideList: b
             out += escapePlainTextChunkToLatex(trimmedPlain, isInsideList);
         }
 
-        // Case A: Inline or display math delimiter
+        // Case A0: \chemfig[opt]{...}
+        if (m[0] === '\\chemfig') {
+            let pos = m.index + m[0].length;
+            const opt = consumeBalancedGroup(normalized, pos, '[', ']');
+            if (opt) pos = opt.nextPos;
+            const arg = consumeBalancedGroup(normalized, pos, '{', '}');
+            const endPos = arg ? arg.nextPos : pos;
+            out += normalized.slice(m.index, endPos);
+            cursor = endPos;
+            continue;
+        }
+
+        // Case A: Inline/display math delimiter or \schemestart...\schemestop
         if (!m[2]) {
-            out += sanitizeUnicodeForLatex(m[0], true);
+            if (m[0].startsWith('\\schemestart')) {
+                out += `\n\\begin{center}\n${m[0]}\n\\end{center}\n`;
+            } else {
+                out += sanitizeUnicodeForLatex(m[0], true);
+            }
             cursor = m.index + m[0].length;
             continue;
         }
@@ -485,6 +527,7 @@ ${TIKZ_LIBRARIES_LINE}
 \\IfFileExists{gensymb.sty}{\\usepackage{gensymb}}{}
 \\IfFileExists{textcomp.sty}{\\usepackage{textcomp}}{}
 \\IfFileExists{mhchem.sty}{\\usepackage[version=4]{mhchem}}{}
+\\IfFileExists{chemfig.sty}{\\usepackage{chemfig}}{}
 \\IfFileExists{siunitx.sty}{\\usepackage{siunitx}}{}
 \\IfFileExists{physics.sty}{\\usepackage{physics}}{}
 \\IfFileExists{braket.sty}{\\usepackage{braket}}{}
@@ -843,9 +886,11 @@ export async function compileTikzToPngDataUrl(
 
         // 2. Direct browser fallback to cloud LaTeX compiler (for Vercel limits/timeouts)
         try {
+            const isChemfigGraphic = /\\(?:chemfig|schemestart)\b/.test(body);
+            const standaloneOpts = isChemfigGraphic ? 'border=6pt' : 'tikz,border=4pt';
             const fullTex = tikzCode.includes('\\documentclass')
                 ? cleanUnescapedNewlines(tikzCode)
-                : `\\documentclass[tikz,border=4pt]{standalone}
+                : `\\documentclass[${standaloneOpts}]{standalone}
 \\usepackage[utf8]{inputenc}
 \\usepackage[T1]{fontenc}
 \\usepackage{tikz}
@@ -858,6 +903,7 @@ ${TIKZ_LIBRARIES_LINE}
 \\IfFileExists{circuitikz.sty}{\\usepackage{circuitikz}}{}
 \\IfFileExists{siunitx.sty}{\\usepackage{siunitx}}{}
 \\IfFileExists{mhchem.sty}{\\usepackage[version=4]{mhchem}}{}
+\\IfFileExists{chemfig.sty}{\\usepackage{chemfig}}{}
 ${extraPreamble}
 \\begin{document}
 ${body}

@@ -591,7 +591,7 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                     {hasStimulus && renderStimulusContent()}
 
                     {/* QUESTION TEXT */}
-                    <div className={`text-base sm:text-lg leading-relaxed text-slate-900 dark:text-slate-100 font-serif overflow-x-auto whitespace-pre-wrap ${isCurrentQuestionArabic ? 'text-right dir-rtl arabic-text' : 'text-left'}`}>
+                    <div className={`text-base sm:text-lg leading-relaxed text-slate-900 dark:text-slate-100 font-serif min-w-0 ${isCurrentQuestionArabic ? 'text-right dir-rtl arabic-text' : 'text-left'}`}>
                         <MathJaxComponent content={currentQuestion.question} />
                     </div>
                 </div>
@@ -637,7 +637,7 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                                                     disabled={isTimedOut} 
                                                 />
                                             </div>
-                                            <div className={`text-base text-slate-800 dark:text-slate-200 w-full overflow-x-auto ${isCurrentQuestionArabic ? 'text-right dir-rtl arabic-text' : 'text-left'}`}>
+                                            <div className={`text-base text-slate-800 dark:text-slate-200 flex-1 min-w-0 ${isCurrentQuestionArabic ? 'text-right dir-rtl arabic-text' : 'text-left'}`}>
                                                 <MathJaxComponent content={displayChoice || choice} />
                                             </div>
                                         </label>
