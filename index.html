@@ -340,12 +340,21 @@
         document: ['', '', 0],
       }
     },
+    chtml: {
+      scale: 1,
+      matchFontHeight: true,
+    },
     svg: {
       fontCache: 'none'
     },
     options: {
       skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'],
-      ignoreHtmlClass: 'tex2jax_ignore'
+      ignoreHtmlClass: 'tex2jax_ignore',
+      menuOptions: {
+        settings: {
+          renderer: 'CHTML'
+        }
+      }
     },
     // Prevent MathJax from running automatically. We will control it manually from React.
     startup: {
@@ -355,8 +364,8 @@
     }
   };
 </script>
-<!-- 2. Muat skrip utama MathJax Full (mendukung seluruh paket TeX: ams, mhchem, physics, cancel, cases, mathtools, empheq, color, dll.) -->
-<script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg-full.js"></script>
+<!-- 2. Muat skrip utama MathJax Full dengan renderer default CHTML (mendukung seluruh paket TeX: ams, mhchem, physics, cancel, cases, mathtools, empheq, color, dll.) -->
+<script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js"></script>
 <!-- 3. Muat PDF.js dari CDN untuk pemrosesan silabus/PDF -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
 <script>

@@ -251,9 +251,37 @@ const generateContentWithRetry = async (params: any, customModels?: string[]) =>
 
 app.post('/api/gemini/chat', async (req, res) => {
     try {
-        const { prompt, messages, model, thinkingLevel } = req.body;
+        const { prompt, messages, model, thinkingLevel, imageBase64, imageMimeType } = req.body;
         const targetModel = model || 'gemini-4-hydrogen';
-        const contents = messages && Array.isArray(messages) ? messages : prompt;
+
+        let contents: any = messages && Array.isArray(messages) ? messages : prompt;
+        if (typeof imageBase64 === 'string' && imageBase64.trim().length > 0) {
+            let cleanBase64 = imageBase64.trim();
+            let resolvedMimeType = typeof imageMimeType === 'string' && /^image\/[a-zA-Z0-9.+-]+$/.test(imageMimeType.trim())
+                ? imageMimeType.trim()
+                : 'image/png';
+
+            const dataUrlMatch = cleanBase64.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([\s\S]+)$/i);
+            if (dataUrlMatch) {
+                resolvedMimeType = dataUrlMatch[1];
+                cleanBase64 = dataUrlMatch[2];
+            }
+
+            contents = {
+                parts: [
+                    {
+                        inlineData: {
+                            mimeType: resolvedMimeType,
+                            data: cleanBase64,
+                        },
+                    },
+                    {
+                        text: typeof prompt === 'string' ? prompt : '',
+                    },
+                ],
+            };
+        }
+
         const resolvedThinkingLevel =
             targetModel === 'gemini-4-hydrogen'
                 ? ThinkingLevel.MEDIUM

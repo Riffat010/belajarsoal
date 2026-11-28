@@ -27,7 +27,8 @@ import {
     FileSpreadsheet,
     Clock,
     ImageIcon,
-    Table
+    Table,
+    Upload
 } from 'lucide-react';
 import { useLanguage, LanguageToggle } from '../contexts/LanguageContext';
 
@@ -68,6 +69,7 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
     
     // Canvas tool state: Pen, Eraser, dan Hand (untuk scroll)
     const [canvasTool, setCanvasTool] = useState<'pen' | 'eraser' | 'hand'>('pen');
+    const answerImageInputRef = useRef<HTMLInputElement>(null);
     const [isDownloadingLatex, setIsDownloadingLatex] = useState(false);
     const [doubtAnswers, setDoubtAnswers] = useState<{ [key: number]: boolean }>({});
     const [compiledTikzMap, setCompiledTikzMap] = useState<Record<string, string>>({});
@@ -301,6 +303,78 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
         const newAnswers = [...userAnswers];
         newAnswers[currentQuestionIndex] = val;
         setUserAnswers(newAnswers);
+    };
+
+    const handleAnswerImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+
+        const targetIndex = currentQuestionIndex;
+        const reader = new FileReader();
+        reader.onload = () => {
+            const rawDataUrl = typeof reader.result === 'string' ? reader.result : '';
+            if (!rawDataUrl) return;
+
+            const saveAnswer = (dataUrl: string) => {
+                setUserAnswers((prev) => {
+                    const next = [...prev];
+                    next[targetIndex] = dataUrl;
+                    return next;
+                });
+            };
+
+            // Normalize browser-decodable image formats to crisp JPEG (max 2000px) on white background,
+            // while preserving raw data URL fallback for formats like HEIC/HEIF decoded server-side by Gemini.
+            const img = new Image();
+            img.onload = () => {
+                try {
+                    const maxDim = 2000;
+                    const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+                    const w = Math.max(1, Math.round(img.width * scale));
+                    const h = Math.max(1, Math.round(img.height * scale));
+                    const offscreen = document.createElement('canvas');
+                    offscreen.width = w;
+                    offscreen.height = h;
+                    const ctx = offscreen.getContext('2d');
+                    if (ctx) {
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, 0, w, h);
+                        ctx.drawImage(img, 0, 0, w, h);
+                        saveAnswer(offscreen.toDataURL('image/jpeg', 0.92));
+                        return;
+                    }
+                } catch {
+                    // Fallback to raw data URL
+                }
+                saveAnswer(rawDataUrl);
+            };
+            img.onerror = () => {
+                // Ensure data URL has an image/* MIME prefix for formats where browser leaves type empty
+                if (rawDataUrl.startsWith('data:image/')) {
+                    saveAnswer(rawDataUrl);
+                } else {
+                    const ext = (file.name.split('.').pop() || '').toLowerCase();
+                    const extMimeMap: Record<string, string> = {
+                        heic: 'image/heic',
+                        heif: 'image/heif',
+                        webp: 'image/webp',
+                        png: 'image/png',
+                        gif: 'image/gif',
+                        bmp: 'image/bmp',
+                        avif: 'image/avif',
+                        svg: 'image/svg+xml',
+                    };
+                    const inferredMime = extMimeMap[ext] || 'image/jpeg';
+                    const base64Part = rawDataUrl.includes(',') ? rawDataUrl.split(',')[1] : rawDataUrl;
+                    saveAnswer(`data:${inferredMime};base64,${base64Part}`);
+                }
+            };
+            img.src = rawDataUrl;
+        };
+        reader.readAsDataURL(file);
+
+        // Allow selecting the same file again
+        event.target.value = '';
     };
 
     const isCanvasMode = useMemo(() => {
@@ -646,7 +720,7 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                             </div>
                         ) : isCanvasMode ? (
                             <div className="flex flex-col w-full">
-                                <div className="flex items-center gap-2 mb-3">
+                                <div className="flex items-center flex-wrap gap-2 mb-3">
                                     <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl gap-1 border border-slate-200 dark:border-slate-700">
                                         <button 
                                             type="button"
@@ -682,6 +756,27 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                                             <Hand className="w-3.5 h-3.5" /> {t.canvasHand}
                                         </button>
                                     </div>
+                                    {currentQuestion.requiresDrawing === true && (
+                                        <>
+                                            <input
+                                                ref={answerImageInputRef}
+                                                type="file"
+                                                accept="image/*"
+                                                onChange={handleAnswerImageUpload}
+                                                disabled={isTimedOut}
+                                                className="hidden"
+                                            />
+                                            <button
+                                                type="button"
+                                                disabled={isTimedOut}
+                                                onClick={() => answerImageInputRef.current?.click()}
+                                                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-blue-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 hover:text-blue-600 dark:text-slate-200 dark:hover:text-blue-300 border border-slate-200 dark:border-slate-700 transition-all disabled:opacity-50"
+                                            >
+                                                <Upload className="w-3.5 h-3.5" />
+                                                <span>Upload Jawaban</span>
+                                            </button>
+                                        </>
+                                    )}
                                 </div>
 
                                 <div className="w-full relative z-0 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden bg-white dark:bg-slate-800">

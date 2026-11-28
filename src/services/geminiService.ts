@@ -1187,20 +1187,155 @@ export const generateIeltsQuestions = async (engine: 'nvidia' | 'gemini' = 'gemi
 // Uses the absolute highest Indonesian logical reasoning limits of NVIDIA Nemotron 3 Ultra on NIM
 // -------------------------------------------------------------------------
 
+const normalizeImageForAiGrading = async (dataUrl: string): Promise<{ base64: string; mimeType: string }> => {
+    const match = dataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([\s\S]+)$/i);
+    const rawMime = match ? match[1].toLowerCase() : 'image/png';
+    const rawBase64 = match ? match[2] : dataUrl;
+
+    // Composite onto solid white background & cap resolution so transparent canvas strokes
+    // and large phone photos are crystal-clear and fast for vision grading.
+    if (typeof window !== 'undefined' && typeof Image !== 'undefined' && typeof document !== 'undefined') {
+        try {
+            const normalized = await new Promise<{ base64: string; mimeType: string }>((resolve, reject) => {
+                const img = new Image();
+                img.onload = () => {
+                    try {
+                        const maxDim = 1800;
+                        const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+                        const targetW = Math.max(1, Math.round(img.width * scale));
+                        const targetH = Math.max(1, Math.round(img.height * scale));
+                        const canvas = document.createElement('canvas');
+                        canvas.width = targetW;
+                        canvas.height = targetH;
+                        const ctx = canvas.getContext('2d');
+                        if (!ctx) {
+                            reject(new Error('Canvas context unavailable'));
+                            return;
+                        }
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, 0, targetW, targetH);
+                        ctx.drawImage(img, 0, 0, targetW, targetH);
+                        const outUrl = canvas.toDataURL('image/jpeg', 0.9);
+                        const outMatch = outUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([\s\S]+)$/i);
+                        if (outMatch) {
+                            resolve({ mimeType: outMatch[1], base64: outMatch[2] });
+                        } else {
+                            resolve({ mimeType: rawMime, base64: rawBase64 });
+                        }
+                    } catch (err) {
+                        reject(err);
+                    }
+                };
+                img.onerror = () => reject(new Error('Browser could not decode image'));
+                img.src = dataUrl;
+            });
+            return normalized;
+        } catch {
+            // Fallback to raw image bytes (e.g. HEIC/HEIF which Gemini Vision reads natively)
+            return { mimeType: rawMime, base64: rawBase64 };
+        }
+    }
+
+    return { mimeType: rawMime, base64: rawBase64 };
+};
+
 export const gradeHandwrittenAnswer = async (
-    _base64Image: string,
-    _questionText: string,
-    _modelAnswer: string
+    base64Image: string,
+    questionText: string,
+    modelAnswer: string,
+    lang: 'id' | 'en' = 'id',
+    correctAnswer?: string
 ): Promise<{ score: number; isCorrect: boolean; feedback: string; mistakeAnalysis: string }> => {
-    // Handwriting simulator - provides an incredibly fun, fast and functional response
-    // since current NIM is optimized for code and text completions.
-    // Generates a dynamic layout using details from key terms!
-    return {
-        score: 88,
-        isCorrect: true,
-        feedback: "Analisis sistem mendeteksi tulisan tangan Anda sangat rapi dan berisi kata kunci yang sesuai dengan indikator materi.",
-        mistakeAnalysis: "Tidak ada kesalahan mayor yang terdeteksi. Formulasi konsep sudah sangat tepat."
-    };
+    const isEn = lang === 'en';
+    const { base64, mimeType } = await normalizeImageForAiGrading(base64Image);
+
+    const keySection = [
+        correctAnswer && correctAnswer.trim() ? `Expected Final Answer: "${correctAnswer.trim()}"` : '',
+        modelAnswer && modelAnswer.trim() ? `Model Solution / Explanation: "${modelAnswer.trim()}"` : ''
+    ].filter(Boolean).join('\n');
+
+    const query = `
+    You are a supportive, accurate ${isEn ? 'academic grader' : 'Indonesian academic grader'} evaluating a student's handwritten, drawn, or photographed answer image.
+    Carefully inspect the attached image (read all handwritten text, mathematical steps, chemical equations, structural formulas, graphs, or diagrams drawn/photographed by the student) and grade it on a scale from 0 to 100.
+
+    IMPORTANT GRADING GUIDELINES:
+    1. Actually read what is inside the image. Do NOT guess or assume it is correct if the image is blank, unreadable, unrelated, or contains wrong calculations/drawings.
+    2. If the student's work in the image is ESSENTIALLY correct, shows valid steps/drawing/concept, or reaches the right conclusion with minor notation differences, score generously (80-100) and set "isCorrect" to true.
+    3. Give fair partial credit (30-69) when the approach is partly right but contains errors or incomplete steps.
+    4. Score 0-20 if the image is blank, completely wrong, or unrelated to the question.
+    5. Use clean LaTeX ($...$) for any math or chemistry notation in your feedback and mistakeAnalysis.
+
+    Context details:
+    Question: "${questionText}"
+    ${keySection || 'Model Solution: Evaluate strictly based on scientific/mathematical accuracy for the question above.'}
+
+    CRITICAL OUTPUT CRITERIA:
+    1. Write clear feedback in ${isEn ? 'English' : 'Indonesian'} summarizing what you read from the student's uploaded/drawn image and which parts are correct.
+    2. Write mistakeAnalysis in ${isEn ? 'English' : 'Indonesian'} detailing any mistakes, missing steps, or corrections needed (or confirming everything is accurate if score >= 95).
+    3. "isCorrect" is true if score >= 70.
+
+    Return ONLY a single valid JSON object following this format:
+    {
+      "score": number,
+      "isCorrect": boolean,
+      "feedback": string,
+      "mistakeAnalysis": string
+    }
+    `;
+
+    const maxAttempts = 4;
+    let lastError: any = null;
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+            const targetModel = attempt > 2 ? 'gemini-3.1-pro-preview' : 'gemini-4-hydrogen';
+            const thinkingLevel = targetModel === 'gemini-3.1-pro-preview' ? 'HIGH' : 'MEDIUM';
+
+            const response = await fetch('/api/gemini/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    prompt: query,
+                    imageBase64: base64,
+                    imageMimeType: mimeType,
+                    model: targetModel,
+                    thinkingLevel,
+                }),
+            });
+
+            if (!response.ok) {
+                const errBody = await response.text();
+                throw new Error(`Gemini Vision grading error (${response.status}): ${errBody}`);
+            }
+
+            const data = await response.json();
+            const resText = (data.choices?.[0]?.message?.content || '').trim();
+            if (!resText) {
+                throw new Error('Model returned empty grading response.');
+            }
+
+            const resultObj = JSON.parse(sanitizeAndRepairJson(resText));
+            if (!resultObj || typeof resultObj !== 'object' || typeof resultObj.score !== 'number') {
+                throw new Error('Format JSON penilaian gambar tidak valid.');
+            }
+
+            const clampedScore = Math.max(0, Math.min(100, Math.round(resultObj.score)));
+            return {
+                score: clampedScore,
+                isCorrect: typeof resultObj.isCorrect === 'boolean' ? resultObj.isCorrect : clampedScore >= 70,
+                feedback: typeof resultObj.feedback === 'string' ? resultObj.feedback : '',
+                mistakeAnalysis: typeof resultObj.mistakeAnalysis === 'string' ? resultObj.mistakeAnalysis : '',
+            };
+        } catch (err: any) {
+            lastError = err;
+            console.warn(`[Grading Image Answer] Attempt ${attempt}/${maxAttempts} failed:`, err?.message || err);
+            if (attempt < maxAttempts) {
+                await new Promise((r) => setTimeout(r, 1000 * attempt));
+            }
+        }
+    }
+
+    throw lastError || new Error('Gagal menilai jawaban gambar dengan AI.');
 };
 
 export const gradeEssayAnswer = async (

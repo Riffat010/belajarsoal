@@ -46,7 +46,10 @@ const CanvasAnswer: React.FC<CanvasAnswerProps> = ({ onChange, initialData, acti
                 const img = new Image();
                 img.src = initialData;
                 img.onload = () => {
-                    ctx.drawImage(img, 0, 0);
+                    const scale = Math.min(1, canvasWidth / (img.width || 1), canvasHeight / (img.height || 1));
+                    const drawW = img.width * scale;
+                    const drawH = img.height * scale;
+                    ctx.drawImage(img, 0, 0, drawW, drawH);
                 };
             }
         }

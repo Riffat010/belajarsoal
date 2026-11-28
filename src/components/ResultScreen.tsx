@@ -395,7 +395,7 @@ Pertanyaan siswa: "${textToSubmit}"`;
                 if (ans && ans.trim() !== '') {
                     const isImage = ans.startsWith('data:image');
                     const gradingPromise = isImage 
-                        ? gradeHandwrittenAnswer(ans, q.question, q.explanation || "")
+                        ? gradeHandwrittenAnswer(ans, q.question, q.explanation || "", language, q.correctAnswer)
                         : gradeEssayAnswer(ans, q.question, q.explanation || "", engine, language);
 
                     gradingPromise.then(result => {

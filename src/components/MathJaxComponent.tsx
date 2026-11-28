@@ -118,8 +118,8 @@ const MathJaxComponent: React.FC<MathJaxComponentProps> = ({ content }) => {
       inlineContainers.forEach((el) => {
         const node = el as HTMLElement;
         node.classList.remove('mjx-scrollable-inline');
-        const svg = node.querySelector('svg');
-        const renderedWidth = svg ? svg.getBoundingClientRect().width : node.getBoundingClientRect().width;
+        const innerMath = node.querySelector('mjx-math, svg');
+        const renderedWidth = innerMath ? innerMath.getBoundingClientRect().width : node.getBoundingClientRect().width;
         if (renderedWidth > parentWidth - 4) {
           node.classList.add('mjx-scrollable-inline');
         }
