@@ -1074,7 +1074,905 @@ export function sanitizeMathSegmentForDom(mathSeg: string): string {
     return s;
 }
 
-const NON_MATH_LATEX_CMD_REGEX = /^\\(textbf|textit|text|textrm|textsf|texttt|textsc|textsl|textup|textmd|textnormal|textsuperscript|textsubscript|textdegree|textcelsius|textohm|textmu|textbullet|textendash|textemdash|underline|emph|sout|st|bf|it|tt|sf|rm|sc|sl|textcolor|color|colorbox|fbox|framebox|mbox|makebox|parbox|begin|end|hline|cline|toprule|midrule|bottomrule|cmidrule|multicolumn|multirow|item|task|par|noindent|newline|break|linebreak|pagebreak|newpage|clearpage|vspace|hspace|smallskip|medskip|bigskip|quad|qquad|centering|raggedright|raggedleft|flushleft|flushright|hfill|vfill|hrule|vrule|caption|label|ref|eqref|pageref|cite|footnote|section|subsection|subsubsection|paragraph|subparagraph|chapter|part|title|author|date|maketitle|tableofcontents|documentclass|usepackage|setlength|renewcommand|newcommand|arraystretch|tabcolsep|footnotesize|small|tiny|scriptsize|normalsize|large|Large|LARGE|huge|Huge|arabic|alph|Alph|roman|Roman|labelitemi|labelenumi|State|Require|Ensure|If|ElsIf|Else|EndIf|For|EndFor|While|EndWhile|Return|Procedure|EndProcedure|Function|EndFunction|includegraphics|resizebox|scalebox|rotatebox|url|href|vdots|ldots|dots|chemfig|schemestart|schemestop|setchemfig|definesubmol)$/;
+const NON_MATH_LATEX_CMD_REGEX = /^\\(textbf|textit|text|textrm|textsf|texttt|textsc|textsl|textup|textmd|textnormal|textsuperscript|textsubscript|textdegree|textcelsius|textohm|textmu|textbullet|textendash|textemdash|textbackslash|underline|emph|sout|st|bf|it|tt|sf|rm|sc|sl|textcolor|color|colorbox|fbox|framebox|mbox|makebox|parbox|begin|end|hline|cline|toprule|midrule|bottomrule|cmidrule|multicolumn|multirow|item|task|par|noindent|newline|break|linebreak|pagebreak|newpage|clearpage|vspace|hspace|smallskip|medskip|bigskip|quad|qquad|centering|raggedright|raggedleft|flushleft|flushright|hfill|vfill|hrule|vrule|caption|label|ref|eqref|pageref|cite|footnote|section|subsection|subsubsection|paragraph|subparagraph|chapter|part|title|author|date|maketitle|tableofcontents|documentclass|usepackage|setlength|renewcommand|newcommand|arraystretch|tabcolsep|footnotesize|small|tiny|scriptsize|normalsize|large|Large|LARGE|huge|Huge|arabic|alph|Alph|roman|Roman|labelitemi|labelenumi|State|Require|Ensure|If|ElsIf|Else|EndIf|For|EndFor|While|EndWhile|Return|Procedure|EndProcedure|Function|EndFunction|includegraphics|resizebox|scalebox|rotatebox|url|href|vdots|ldots|dots|chemfig|schemestart|schemestop|setchemfig|definesubmol)$/;
+
+// ---------------------------------------------------------------------------
+// DETERMINISTIC PRE-MATHJAX LATEX PREPROCESSOR (NO AI INTERVENTION)
+// Detects & repairs standalone backslashes, unescaped percent signs, and
+// incorrectly nested / unbalanced brackets in chemical equations & math blocks.
+// ---------------------------------------------------------------------------
+
+const LEFT_RIGHT_DELIM_REGEX = /^(\\(?:left|right|middle))\s*(\\[a-zA-Z]+|\\[{}|]|[.()[\]|/<>])/;
+
+const MATCHING_CLOSER: Record<'(' | '[', ')' | ']'> = { '(': ')', '[': ']' };
+const MATCHING_OPENER: Record<')' | ']', '(' | '['> = { ')': '(', ']': '[' };
+
+function isMathSegmentString(val: string): boolean {
+    return (
+        val.startsWith('$') ||
+        val.startsWith('\\(') ||
+        val.startsWith('\\[') ||
+        val.startsWith('\\begin{')
+    );
+}
+
+/**
+ * Splits a math segment into `{ open, body, close }` so repairs operate strictly
+ * inside the math payload without touching outer delimiters or `\begin{env}` args.
+ */
+function extractMathDelimiterWrapper(seg: string): { open: string; body: string; close: string } | null {
+    if (seg.startsWith('$$') && seg.endsWith('$$') && seg.length >= 4) {
+        return { open: '$$', body: seg.slice(2, -2), close: '$$' };
+    }
+    if (seg.startsWith('$') && seg.endsWith('$') && seg.length >= 2) {
+        return { open: '$', body: seg.slice(1, -1), close: '$' };
+    }
+    if (seg.startsWith('\\(') && seg.endsWith('\\)') && seg.length >= 4) {
+        return { open: '\\(', body: seg.slice(2, -2), close: '\\)' };
+    }
+    if (seg.startsWith('\\[') && seg.endsWith('\\]') && seg.length >= 4) {
+        return { open: '\\[', body: seg.slice(2, -2), close: '\\]' };
+    }
+    const envOpenMatch = seg.match(/^\\begin\{([a-zA-Z0-9_*-]+)\}/);
+    if (envOpenMatch) {
+        const envName = envOpenMatch[1];
+        const closeTag = `\\end{${envName}}`;
+        if (seg.endsWith(closeTag)) {
+            let bodyStart = envOpenMatch[0].length;
+            // Preserve immediate environment options/specifiers (e.g. \begin{array}{cc}, \begin{alignat}{2})
+            while (bodyStart < seg.length - closeTag.length) {
+                const ch = seg[bodyStart];
+                if (ch === '[') {
+                    const opt = consumeBalancedGroup(seg, bodyStart, '[', ']');
+                    if (opt && opt.nextPos <= seg.length - closeTag.length) {
+                        bodyStart = opt.nextPos;
+                        continue;
+                    }
+                } else if (ch === '{' && /^(?:array|darray|subarray|alignat|alignat\*|xalignat|xalignat\*|alignedat|empheq)$/.test(envName)) {
+                    const arg = consumeBalancedGroup(seg, bodyStart, '{', '}');
+                    if (arg && arg.nextPos <= seg.length - closeTag.length) {
+                        bodyStart = arg.nextPos;
+                        continue;
+                    }
+                }
+                break;
+            }
+            return {
+                open: seg.slice(0, bodyStart),
+                body: seg.slice(bodyStart, seg.length - closeTag.length),
+                close: closeTag,
+            };
+        }
+    }
+    return null;
+}
+
+/**
+ * Escapes unescaped `%` signs into `\%` while respecting even vs odd preceding backslashes
+ * (idempotent: `\%` stays `\%`, `\\%` becomes `\\\%`).
+ */
+function escapeUnescapedPercents(str: string): string {
+    if (!str || !str.includes('%')) return str;
+    return str.replace(/(^|[^\\])((?:\\\\)*)%/g, '$1$2\\%');
+}
+
+/**
+ * Escapes problematic standalone backslashes inside math bodies while strictly preserving:
+ * - valid TeX control words (`\rightarrow`, `\ce`, `\text`, `\Delta`, etc.)
+ * - valid TeX line breaks (`\\`)
+ * - valid TeX control spaces attached to preceding tokens (e.g. `\Delta H_f^{\circ}\ \text{C}_3\text{H}_8`)
+ * - valid TeX control symbols (`\{`, `\}`, `\,`, `\;`, `\:`, `\!`, `\%`, `\$`, `\_`, `\|`, etc.)
+ */
+function escapeStandaloneBackslashesInMath(body: string): string {
+    if (!body || !body.includes('\\')) return body;
+    let s = body;
+
+    // 1. Leading standalone backslash followed by whitespace at start of math body
+    s = s.replace(/^(\s*)\\(?=\s)/, '$1\\backslash');
+
+    // 2. Whitespace-surrounded standalone backslash (e.g. `A \ B`, `\ce{A \ B}`)
+    s = s.replace(/(?<=\s)(?<!\\)((?:\\\\)*)\\(?=\s)/g, '$1\\backslash');
+
+    // 3. Trailing standalone backslash preceded by whitespace before end/newline,
+    //    or bare trailing backslash directly at end/newline (never touching `\\` line breaks)
+    s = s.replace(/(?<=\s)(?<!\\)((?:\\\\)*)\\(?=\s*(?:$|\n))/g, '$1\\backslash');
+    s = s.replace(/(?<!\\)((?:\\\\)*)\\(?=$|\n)/g, '$1\\backslash ');
+
+    // 4. Backslash followed by a digit (e.g. `\2`, `\1` — invalid TeX control sequence)
+    s = s.replace(/(?<!\\)((?:\\\\)*)\\(?=[0-9])/g, '$1\\backslash ');
+
+    // 5. Backslash followed by unsupported math punctuation (`\?`, `\@`)
+    s = s.replace(/(?<!\\)((?:\\\\)*)\\(?=[?@])/g, '$1\\backslash ');
+
+    return s;
+}
+
+/**
+ * Repairs an accidental trailing backslash escaping a closing `$` or `$$`
+ * (e.g. `$2H_2 + O_2 \$` -> `$2H_2 + O_2 \backslash $`, `$$x = 5 \$$` -> `$$x = 5 \backslash $$`)
+ * ONLY when delimiter parity is odd and `\$` is not currency (`\$50`).
+ */
+function repairEscapedClosingMathDelimiters(text: string): string {
+    if (!text || !text.includes('\\$')) return text;
+
+    let res = text;
+
+    // 1. Display math `\$$` when unescaped `$$` count is odd
+    const unescapedDoubleDollars = (res.match(/(?<!\\)(?:\\\\)*\$\$/g) || []).length;
+    if (unescapedDoubleDollars % 2 === 1) {
+        res = res.replace(/(?<!\\)((?:\\\\)*)\\(\$\$)/g, '$1\\backslash $2');
+    }
+
+    // 2. Inline single `$` line-by-line (never touches currency like `Harga \$50 dan $x=2$`)
+    const lines = res.split('\n');
+    const fixedLines = lines.map((line) => {
+        if (!line.includes('\\$')) return line;
+        // Strip `$$` pairs before counting single `$`
+        const withoutDisplay = line.replace(/(?<!\\)(?:\\\\)*\$\$/g, '');
+        const singleMatches = withoutDisplay.match(/(?<!\\)(?:\\\\)*\$/g) || [];
+        if (singleMatches.length % 2 !== 1) return line;
+
+        // Replace a `\$` that appears AFTER an unescaped single `$` and is not followed by digits
+        let seenOpenSingle = false;
+        let out = '';
+        let i = 0;
+        let fixed = false;
+        while (i < line.length) {
+            if (line[i] === '\\') {
+                // Count consecutive backslashes
+                let bsCount = 0;
+                while (i + bsCount < line.length && line[i + bsCount] === '\\') bsCount++;
+                if (
+                    !fixed &&
+                    seenOpenSingle &&
+                    bsCount % 2 === 1 &&
+                    line[i + bsCount] === '$' &&
+                    line[i + bsCount + 1] !== '$' &&
+                    !/[0-9]/.test(line[i + bsCount + 1] || '')
+                ) {
+                    out += line.slice(i, i + bsCount - 1) + '\\backslash $';
+                    i += bsCount + 1;
+                    fixed = true;
+                    seenOpenSingle = false;
+                    continue;
+                }
+                out += line.slice(i, i + bsCount);
+                i += bsCount;
+                continue;
+            }
+            if (line[i] === '$' && line[i + 1] === '$') {
+                out += '$$';
+                i += 2;
+                continue;
+            }
+            if (line[i] === '$') {
+                seenOpenSingle = !seenOpenSingle;
+            }
+            out += line[i];
+            i++;
+        }
+        return out;
+    });
+
+    return fixedLines.join('\n');
+}
+
+/**
+ * Repairs an accidental backslash directly before a closing brace `\}` when `{` is unclosed
+ * and there is no matching `\{` (e.g. `\ce{2H2 + O2 \}` -> `\ce{2H2 + O2 \backslash }`).
+ */
+function repairStrayEscapedCloseBrace(body: string): string {
+    if (!body || !body.includes('\\}')) return body;
+
+    let openBraces = 0;
+    let closeBraces = 0;
+    let escapedOpen = 0;
+    let escapedClose = 0;
+
+    for (let i = 0; i < body.length; i++) {
+        if (body[i] === '\\' && i + 1 < body.length) {
+            if (body[i + 1] === '{') escapedOpen++;
+            else if (body[i + 1] === '}') escapedClose++;
+            i++;
+            continue;
+        }
+        if (body[i] === '{') openBraces++;
+        else if (body[i] === '}') closeBraces++;
+    }
+
+    let excessEscapedClose = Math.min(openBraces - closeBraces, escapedClose - escapedOpen);
+    if (excessEscapedClose <= 0) return body;
+
+    // Walk left-to-right tracking `\{` depth; convert unmatched `\}` into `\backslash }`
+    let escDepth = 0;
+    let out = '';
+    for (let i = 0; i < body.length; i++) {
+        if (body[i] === '\\' && i + 1 < body.length) {
+            if (body[i + 1] === '{') {
+                escDepth++;
+                out += '\\{';
+                i++;
+                continue;
+            }
+            if (body[i + 1] === '}') {
+                if (escDepth > 0) {
+                    escDepth--;
+                    out += '\\}';
+                } else if (excessEscapedClose > 0) {
+                    excessEscapedClose--;
+                    out += '\\backslash }';
+                } else {
+                    out += '\\}';
+                }
+                i++;
+                continue;
+            }
+            out += body[i] + body[i + 1];
+            i++;
+            continue;
+        }
+        out += body[i];
+    }
+    return out;
+}
+
+/**
+ * Detects whether a chemical `\ce{...}` or `\pu{...}` group closed `}` prematurely while
+ * `[` or `(` remained unclosed, and pulls the matching closer + attached scripts inside:
+ * - `\ce{[Cu(NH3)4}^{2+}]` -> `\ce{[Cu(NH3)4]^{2+}}`
+ * - `\ce{[Cu(NH3)4}]^{2+}` -> `\ce{[Cu(NH3)4]^{2+}}`
+ * - `\ce{Ca(OH}_2)` -> `\ce{Ca(OH)_2}`
+ * - `\ce{Ca(OH})_2` -> `\ce{Ca(OH)_2}`
+ */
+function repairPrematureChemCommandBrace(str: string): string {
+    if (!str || (!str.includes('\\ce') && !str.includes('\\pu'))) return str;
+
+    let out = '';
+    let cursor = 0;
+    const cmdRegex = /\\(ce|pu)\b/g;
+
+    while (cursor < str.length) {
+        cmdRegex.lastIndex = cursor;
+        const m = cmdRegex.exec(str);
+        if (!m) {
+            out += str.slice(cursor);
+            break;
+        }
+
+        let pos = m.index + m[0].length;
+        const grp = consumeBalancedGroup(str, pos, '{', '}');
+        if (!grp) {
+            out += str.slice(cursor, pos);
+            cursor = pos;
+            continue;
+        }
+
+        // Check unclosed `(` or `[` stack inside the group
+        const stack: ('(' | '[')[] = [];
+        for (let i = 0; i < grp.content.length; i++) {
+            const ch = grp.content[i];
+            if (ch === '\\' && i + 1 < grp.content.length) {
+                i++;
+                continue;
+            }
+            if (ch === '(' || ch === '[') {
+                stack.push(ch);
+            } else if (ch === ')' || ch === ']') {
+                const expected = MATCHING_OPENER[ch];
+                if (stack.length > 0 && stack[stack.length - 1] === expected) {
+                    stack.pop();
+                }
+            }
+        }
+
+        if (stack.length > 0) {
+            const expectedClose = MATCHING_CLOSER[stack[stack.length - 1]];
+            const escapedClose = expectedClose === ']' ? '\\]' : '\\)';
+            const tail = str.slice(grp.nextPos);
+
+            // Pattern A: `]^{2+}` or `)_2` right after `}`
+            const directMatch = tail.match(
+                new RegExp(`^\\s*(${escapedClose})((?:[\\^_]\\{[^{}]*\\}|[\\^_][A-Za-z0-9+\\-]+)*)`)
+            );
+            // Pattern B: `^{2+}]` or `_2)` right after `}`
+            const crossedMatch = !directMatch
+                ? tail.match(
+                      new RegExp(`^\\s*((?:[\\^_]\\{[^{}]*\\}|[\\^_][A-Za-z0-9+\\-]+)+)\\s*(${escapedClose})((?:[\\^_]\\{[^{}]*\\}|[\\^_][A-Za-z0-9+\\-]+)*)`)
+                  )
+                : null;
+
+            if (directMatch) {
+                out += str.slice(cursor, m.index);
+                out += `${m[0]}{${grp.content}${directMatch[1]}${directMatch[2]}}`;
+                cursor = grp.nextPos + directMatch[0].length;
+                continue;
+            }
+            if (crossedMatch) {
+                out += str.slice(cursor, m.index);
+                out += `${m[0]}{${grp.content}${crossedMatch[2]}${crossedMatch[1]}${crossedMatch[3]}}`;
+                cursor = grp.nextPos + crossedMatch[0].length;
+                continue;
+            }
+        }
+
+        out += str.slice(cursor, grp.nextPos);
+        cursor = grp.nextPos;
+    }
+
+    return out;
+}
+
+/**
+ * Repairs typo `)` or `]` used instead of `}` when closing a superscript/subscript `{...`
+ * (e.g. `Fe^{2+) + Cl^-` -> `Fe^{2+} + Cl^-`) whenever `{` exceeds `}` and closers exceed openers.
+ */
+function repairBraceTypoWithParen(body: string): string {
+    if (!body || !body.includes('{')) return body;
+
+    let openBraces = 0, closeBraces = 0;
+    let openParens = 0, closeParens = 0;
+    let openBrackets = 0, closeBrackets = 0;
+
+    for (let i = 0; i < body.length; i++) {
+        if (body[i] === '\\' && i + 1 < body.length) {
+            i++;
+            continue;
+        }
+        const ch = body[i];
+        if (ch === '{') openBraces++;
+        else if (ch === '}') closeBraces++;
+        else if (ch === '(') openParens++;
+        else if (ch === ')') closeParens++;
+        else if (ch === '[') openBrackets++;
+        else if (ch === ']') closeBrackets++;
+    }
+
+    let res = body;
+    let braceDeficit = openBraces - closeBraces;
+    if (braceDeficit > 0 && closeParens > openParens) {
+        let fixes = Math.min(braceDeficit, closeParens - openParens);
+        res = res.replace(/([\^_]\{[^{}()]*)\)/g, (match, prefix) => {
+            if (fixes > 0) {
+                fixes--;
+                braceDeficit--;
+                return `${prefix}}`;
+            }
+            return match;
+        });
+    }
+    if (braceDeficit > 0 && closeBrackets > openBrackets) {
+        let fixes = Math.min(braceDeficit, closeBrackets - openBrackets);
+        res = res.replace(/([\^_]\{[^{}\[\]]*)\]/g, (match, prefix) => {
+            if (fixes > 0) {
+                fixes--;
+                braceDeficit--;
+                return `${prefix}}`;
+            }
+            return match;
+        });
+    }
+    return res;
+}
+
+/**
+ * Balances unescaped curly braces `{` and `}` inside a math body:
+ * drops stray unmatched `}` and appends missing `}` before trailing whitespace.
+ */
+function balanceCurlyBraces(body: string): string {
+    if (!body || (!body.includes('{') && !body.includes('}'))) return body;
+
+    let depth = 0;
+    let out = '';
+    for (let i = 0; i < body.length; i++) {
+        const ch = body[i];
+        if (ch === '\\' && i + 1 < body.length) {
+            out += ch + body[i + 1];
+            i++;
+            continue;
+        }
+        if (ch === '{') {
+            depth++;
+            out += ch;
+        } else if (ch === '}') {
+            if (depth > 0) {
+                depth--;
+                out += ch;
+            }
+            // Drop stray unmatched `}`
+        } else {
+            out += ch;
+        }
+    }
+
+    if (depth > 0) {
+        const trailingWsMatch = out.match(/(\s*)$/);
+        const trailingWs = trailingWsMatch ? trailingWsMatch[1] : '';
+        out = out.slice(0, out.length - trailingWs.length) + '}'.repeat(depth) + trailingWs;
+    }
+    return out;
+}
+
+/**
+ * Balances `\left` and `\right` delimiters inside a math body:
+ * - Upgrades a matching bare closer (`]` for `\left[`, `)` for `\left(`) to `\right]` / `\right)`
+ *   when `\left` exceeds `\right` and no inner bare opener is active.
+ * - Appends `\right.` for any remaining unclosed `\left`.
+ * - Strips unmatched `\right` (keeping its delimiter, or removing `.`).
+ */
+function balanceLeftRightDelimiters(body: string): string {
+    if (!body || (!body.includes('\\left') && !body.includes('\\right'))) return body;
+
+    // Count total \left and \right tokens first
+    let totalLeft = 0;
+    let totalRight = 0;
+    for (let i = 0; i < body.length; i++) {
+        if (body[i] === '\\') {
+            const m = body.slice(i).match(LEFT_RIGHT_DELIM_REGEX);
+            if (m) {
+                if (m[1] === '\\left') totalLeft++;
+                else if (m[1] === '\\right') totalRight++;
+                i += m[0].length - 1;
+                continue;
+            }
+            if (i + 1 < body.length) i++;
+        }
+    }
+
+    let unmatchedLeft = Math.max(0, totalLeft - totalRight);
+    const leftStack: string[] = [];
+    const bareStack: ('(' | '[')[] = [];
+    let out = '';
+
+    for (let i = 0; i < body.length; i++) {
+        if (body[i] === '\\') {
+            const m = body.slice(i).match(LEFT_RIGHT_DELIM_REGEX);
+            if (m) {
+                const cmd = m[1];
+                const delim = m[2];
+                if (cmd === '\\left') {
+                    leftStack.push(delim);
+                    out += m[0];
+                } else if (cmd === '\\right') {
+                    if (leftStack.length > 0) {
+                        leftStack.pop();
+                        out += m[0];
+                    } else {
+                        // Unmatched \right: strip \right, keep visible delimiter (drop invisible `.`)
+                        out += delim === '.' ? '' : delim;
+                    }
+                } else {
+                    // \middle
+                    out += m[0];
+                }
+                i += m[0].length - 1;
+                continue;
+            }
+            if (i + 1 < body.length) {
+                out += body[i] + body[i + 1];
+                i++;
+                continue;
+            }
+        }
+
+        const ch = body[i];
+        if (ch === '(' || ch === '[') {
+            bareStack.push(ch);
+            out += ch;
+        } else if (ch === ')' || ch === ']') {
+            const expectedOpen = MATCHING_OPENER[ch];
+            if (bareStack.length > 0 && bareStack[bareStack.length - 1] === expectedOpen) {
+                bareStack.pop();
+                out += ch;
+            } else if (
+                bareStack.length === 0 &&
+                unmatchedLeft > 0 &&
+                leftStack.length > 0 &&
+                leftStack[leftStack.length - 1] === expectedOpen
+            ) {
+                leftStack.pop();
+                unmatchedLeft--;
+                out += `\\right${ch}`;
+            } else {
+                out += ch;
+            }
+        } else {
+            out += ch;
+        }
+    }
+
+    if (leftStack.length > 0) {
+        const trailingWsMatch = out.match(/(\s*)$/);
+        const trailingWs = trailingWsMatch ? trailingWsMatch[1] : '';
+        out =
+            out.slice(0, out.length - trailingWs.length) +
+            ' \\right.'.repeat(leftStack.length) +
+            trailingWs;
+    }
+
+    return out;
+}
+
+/**
+ * Checks whether a math expression represents a chemical formula/equation
+ * (so bracket-nesting repair runs on chemical equations without altering pure-math intervals).
+ */
+function isChemicalMathExpression(body: string): boolean {
+    if (!body) return false;
+    if (/\\(?:ce|pu)\s*\{/.test(body)) return true;
+    if (/\\(?:rightleftharpoons|leftrightharpoons|xrightarrow|xrightleftharpoons|longrightarrow|rightarrow|leftrightarrow)\b/.test(body)) {
+        return true;
+    }
+    if (/\((?:s|l|g|aq)\)/.test(body) && /[A-Z]/.test(body)) return true;
+    // Chemical formula markers: element symbols in \text/\mathrm or bare element with subscript/charge
+    if (/\\(?:text|mathrm|rm)\{[A-Z][a-z]?[A-Za-z0-9()[\]]*\}\s*[_^]/.test(body)) return true;
+    if (/(?:^|[^a-zA-Z\\])[A-Z][a-z]?(?:[A-Z][a-z]?)*(?:_\{?\d+\}?|\^\{?\d*[+-]\}?)/.test(body) && /[()[\]]/.test(body)) {
+        return true;
+    }
+    return false;
+}
+
+/**
+ * Repairs incorrectly nested, mismatched, or unbalanced `(...)` and `[...]` brackets
+ * within a chemical equation or `\ce{...}` / `\pu{...}` body:
+ * - Crossed inner brackets: `[Fe(CN_6]^{3-}` -> `[Fe(CN_6)]^{3-}`
+ * - Mismatched closer typo: `Ca(OH]_2` -> `Ca(OH)_2`
+ * - Stray extra closer: `Ca(OH))_2` -> `Ca(OH)_2`
+ * - Unclosed opener at end or before reaction arrow: `[Fe(CN)6^{3-} -> ...` -> `[Fe(CN)6^{3-}] -> ...`
+ * Strictly preserves valid `\left`/`\right` delimiters, valid `\text{...}` splits like `\text{[Cu(NH}_3)_4]^{2+}`,
+ * and pure-math half-open intervals like `[0, 5)` when `allowIntervalExemption` is true.
+ */
+function repairChemicalBrackets(str: string, allowIntervalExemption: boolean, flushOnReactionArrow: boolean): string {
+    if (!str || !/[()[\]]/.test(str)) return str;
+
+    const stack: { open: '(' | '['; srcIndex: number }[] = [];
+    let out = '';
+
+    const flushOpenStack = () => {
+        if (stack.length === 0) return;
+        const trailingWsMatch = out.match(/(\s*)$/);
+        const trailingWs = trailingWsMatch ? trailingWsMatch[1] : '';
+        let closers = '';
+        while (stack.length > 0) {
+            const top = stack.pop()!;
+            closers += MATCHING_CLOSER[top.open];
+        }
+        out = out.slice(0, out.length - trailingWs.length) + closers + trailingWs;
+    };
+
+    const chemArrowRegex = /^(?:<=>>|<<=>|<=>|<->|->|<-|\\(?:rightleftharpoons|leftrightharpoons|longrightarrow|rightarrow|leftrightarrow|xrightarrow|xrightleftharpoons)\b)/;
+
+    for (let i = 0; i < str.length; i++) {
+        // Flush any unclosed brackets right before a reaction arrow so reactant brackets never bleed into products
+        if (flushOnReactionArrow && stack.length > 0) {
+            const arrowMatch = str.slice(i).match(chemArrowRegex);
+            if (arrowMatch) {
+                flushOpenStack();
+                out += arrowMatch[0];
+                i += arrowMatch[0].length - 1;
+                continue;
+            }
+        }
+
+        if (str[i] === '\\') {
+            // Skip \left<delim>, \right<delim>, \middle<delim> (handled by balanceLeftRightDelimiters)
+            const lrMatch = str.slice(i).match(LEFT_RIGHT_DELIM_REGEX);
+            if (lrMatch) {
+                out += lrMatch[0];
+                i += lrMatch[0].length - 1;
+                continue;
+            }
+            // Skip any escaped single character (\(, \), \[, \], \{, \}, \\, etc.)
+            if (i + 1 < str.length) {
+                out += str[i] + str[i + 1];
+                i++;
+                continue;
+            }
+        }
+
+        const ch = str[i];
+        if (ch === '(' || ch === '[') {
+            stack.push({ open: ch, srcIndex: i });
+            out += ch;
+        } else if (ch === ')' || ch === ']') {
+            const expectedOpen = MATCHING_OPENER[ch];
+            if (stack.length === 0) {
+                // Drop stray unmatched closing bracket
+                continue;
+            }
+            const top = stack[stack.length - 1];
+            if (top.open === expectedOpen) {
+                stack.pop();
+                out += ch;
+                continue;
+            }
+
+            // Preserve intentional half-open mathematical intervals like `[0, 5)` or `(-\infty, 3]`
+            if (allowIntervalExemption) {
+                const between = str.slice(top.srcIndex + 1, i);
+                // Comma that is NOT a decimal separator (digit,digit)
+                const hasIntervalComma = /(?:^|[^0-9]),|,(?:[^0-9]|$)/.test(between);
+                if (hasIntervalComma) {
+                    stack.pop();
+                    out += ch;
+                    continue;
+                }
+            }
+
+            // Check if matching opener exists deeper in stack (crossed inner bracket, e.g. `[Fe(CN_6]^{3-}`)
+            let foundIdx = -1;
+            for (let k = stack.length - 2; k >= 0; k--) {
+                if (stack[k].open === expectedOpen) {
+                    foundIdx = k;
+                    break;
+                }
+            }
+
+            if (foundIdx !== -1) {
+                // Auto-close all inner unclosed brackets before emitting the outer closer
+                while (stack.length - 1 > foundIdx) {
+                    const inner = stack.pop()!;
+                    out += MATCHING_CLOSER[inner.open];
+                }
+                stack.pop();
+                out += ch;
+            } else {
+                // Direct closer typo (e.g. `Ca(OH]_2` -> `Ca(OH)_2`)
+                stack.pop();
+                out += MATCHING_CLOSER[top.open];
+            }
+        } else {
+            out += ch;
+        }
+    }
+
+    flushOpenStack();
+    return out;
+}
+
+/**
+ * Preprocesses all `\ce{...}` and `\pu{...}` occurrences within a chunk (either inside math or naked in plain text).
+ */
+function preprocessChemCommandsInChunk(chunk: string): string {
+    if (!chunk || (!chunk.includes('\\ce') && !chunk.includes('\\pu'))) return chunk;
+
+    const fixedPremature = repairPrematureChemCommandBrace(chunk);
+    let out = '';
+    let cursor = 0;
+    const cmdRegex = /\\(ce|pu)\b/g;
+
+    while (cursor < fixedPremature.length) {
+        cmdRegex.lastIndex = cursor;
+        const m = cmdRegex.exec(fixedPremature);
+        if (!m) {
+            out += fixedPremature.slice(cursor);
+            break;
+        }
+
+        out += fixedPremature.slice(cursor, m.index);
+        const pos = m.index + m[0].length;
+        const grp = consumeBalancedGroup(fixedPremature, pos, '{', '}');
+
+        if (grp) {
+            let inner = grp.content;
+            inner = escapeUnescapedPercents(inner);
+            inner = escapeStandaloneBackslashesInMath(inner);
+            inner = repairStrayEscapedCloseBrace(inner);
+            inner = repairBraceTypoWithParen(inner);
+            inner = balanceCurlyBraces(inner);
+            inner = repairChemicalBrackets(inner, false, true);
+            out += `${m[0]}{${inner}}`;
+            cursor = grp.nextPos;
+        } else {
+            // Unclosed `\ce{...` at end of line (naked outside math): repair up to end of line
+            const wsAfter = fixedPremature.slice(pos).match(/^\s*/)?.[0] || '';
+            if (fixedPremature[pos + wsAfter.length] === '{') {
+                const startInner = pos + wsAfter.length + 1;
+                const nlIdx = fixedPremature.indexOf('\n', startInner);
+                const endInner = nlIdx === -1 ? fixedPremature.length : nlIdx;
+                let inner = fixedPremature.slice(startInner, endInner);
+                inner = escapeUnescapedPercents(inner);
+                inner = escapeStandaloneBackslashesInMath(inner);
+                inner = repairStrayEscapedCloseBrace(inner);
+                inner = repairBraceTypoWithParen(inner);
+                inner = balanceCurlyBraces(inner);
+                inner = repairChemicalBrackets(inner, false, true);
+                out += `${m[0]}{${inner}}`;
+                cursor = endInner;
+            } else {
+                out += m[0];
+                cursor = pos;
+            }
+        }
+    }
+
+    return out;
+}
+
+/**
+ * Escapes problematic standalone backslashes in plain text (outside math delimiters, HTML, and `\ce`/`\pu`)
+ * into `$\backslash$` so both MathJax and PDFLaTeX render them cleanly and idempotently.
+ */
+function escapeStandaloneBackslashesInPlainText(plain: string): string {
+    if (!plain || !plain.includes('\\')) return plain;
+    let s = plain;
+
+    // 1. Leading standalone backslash followed by whitespace at start of line
+    s = s.replace(/(^|\n)([ \t]*)\\(?=[ \t])/g, '$1$2$\\backslash$');
+
+    // 2. Whitespace-surrounded standalone backslash (e.g. `Asam \ Basa`)
+    s = s.replace(/(?<=[ \t])(?<!\\)((?:\\\\)*)\\(?=[ \t])/g, '$1$\\backslash$');
+
+    // 3. Trailing standalone backslash at end of line or string (never touching `\\` line breaks)
+    s = s.replace(/(?<=[ \t])(?<!\\)((?:\\\\)*)\\(?=[ \t]*(?:$|\n))/g, '$1$\\backslash$');
+    s = s.replace(/(?<!\\)((?:\\\\)*)\\(?=$|\n)/g, '$1$\\backslash$');
+
+    // 4. Backslash followed by a digit (e.g. `\2H2O`)
+    s = s.replace(/(?<!\\)((?:\\\\)*)\\(?=[0-9])/g, '$1$\\backslash$');
+
+    // 5. Backslash followed by unsupported punctuation (`\?`, `\@`)
+    s = s.replace(/(?<!\\)((?:\\\\)*)\\(?=[?@])/g, '$1$\\backslash$');
+
+    return s;
+}
+
+/**
+ * Deterministic, zero-AI LaTeX preprocessing pipeline executed in the question parser
+ * and before MathJax typesetting. Detects and repairs:
+ * 1. Standalone backslashes (whitespace-surrounded, trailing, before digits/invalid punctuation,
+ *    or accidentally escaping closing `$`/`}` delimiters) while preserving valid TeX commands,
+ *    `\\` line breaks, and TeX control spaces (`\Delta H_f^\circ\ \text{C}_3\text{H}_8`).
+ * 2. Unescaped percent signs (`%` -> `\%`) inside math delimiters and `\ce{...}` / `\pu{...}` blocks.
+ * 3. Incorrectly nested, crossed, mismatched, or unbalanced brackets (`{}`, `()`, `[]`, `\left`/`\right`)
+ *    within chemical equations and math blocks without disturbing math intervals (`[0, 5)`) or valid `\text` splits.
+ * Strictly preserves graphics/verbatim blocks (`tikzpicture`, `circuitikz`, `chemfig`, `verbatim`, `pre`, `code`)
+ * and is 100% idempotent (`preprocessLatexForMathJax(preprocessLatexForMathJax(x)) === preprocessLatexForMathJax(x)`).
+ */
+export function preprocessLatexForMathJax(text: string): string {
+    if (!text || typeof text !== 'string') return '';
+
+    // 0. Normalize unescaped literal \n and recover JSON control characters first
+    let res = cleanUnescapedNewlines(text);
+
+    // 1. Placeholder-protect graphics & verbatim blocks so we NEVER alter TikZ, chemfig, or literal code
+    const protectedBlocks: string[] = [];
+    const stash = (block: string): string => {
+        const idx = protectedBlocks.length;
+        protectedBlocks.push(block);
+        return `__LATEX_PREPROC_BLOCK_${idx}__`;
+    };
+
+    // 1a. Protect graphics & verbatim environments
+    res = res.replace(
+        /\\begin\{(tikzpicture|circuitikz|pgfpicture|verbatim\*?|Verbatim|BVerbatim|LVerbatim|lstlisting|minted)\}[\s\S]*?\\end\{\1\}/g,
+        (m) => stash(m)
+    );
+
+    // 1b. Protect \schemestart ... \schemestop
+    res = res.replace(/\\schemestart\b[\s\S]*?\\schemestop\b/g, (m) => stash(m));
+
+    // 1c. Protect \chemfig[...]{...} using balanced brace consumption
+    if (res.includes('\\chemfig')) {
+        let cfOut = '';
+        let cfCursor = 0;
+        const cfRegex = /\\chemfig\b/g;
+        while (cfCursor < res.length) {
+            cfRegex.lastIndex = cfCursor;
+            const m = cfRegex.exec(res);
+            if (!m) {
+                cfOut += res.slice(cfCursor);
+                break;
+            }
+            cfOut += res.slice(cfCursor, m.index);
+            let pos = m.index + m[0].length;
+            const opt = consumeBalancedGroup(res, pos, '[', ']');
+            if (opt) pos = opt.nextPos;
+            const arg = consumeBalancedGroup(res, pos, '{', '}');
+            if (arg) {
+                cfOut += stash(res.slice(m.index, arg.nextPos));
+                cfCursor = arg.nextPos;
+            } else {
+                cfOut += m[0];
+                cfCursor = pos;
+            }
+        }
+        res = cfOut;
+    }
+
+    // 1d. Protect <pre>...</pre> and <code>...</code>
+    res = res.replace(/<(pre|code)\b[^>]*>[\s\S]*?<\/\1>/gi, (m) => stash(m));
+
+    // 2. Repair accidental trailing backslash escaping a closing `$` or `$$`
+    res = repairEscapedClosingMathDelimiters(res);
+
+    // 3. Process math vs plain-text segments independently
+    res = splitProtectedSegments(res)
+        .map((seg) => {
+            if (seg.isProtected) {
+                if (!isMathSegmentString(seg.value)) {
+                    // HTML tag or already protected block
+                    return seg.value;
+                }
+
+                const wrapped = extractMathDelimiterWrapper(seg.value);
+                if (!wrapped) return seg.value;
+
+                let body = wrapped.body;
+                // 3a. Escape unescaped % inside math
+                body = escapeUnescapedPercents(body);
+                // 3b. Escape standalone backslashes inside math
+                body = escapeStandaloneBackslashesInMath(body);
+                // 3c. Repair stray `\` before `}` when `{` is unclosed
+                body = repairStrayEscapedCloseBrace(body);
+                // 3d. Repair premature `}` closing `\ce{...}` / `\pu{...}`
+                body = repairPrematureChemCommandBrace(body);
+                // 3e. Repair typo `)`/`]` closing `^{...` / `_{...`
+                body = repairBraceTypoWithParen(body);
+                // 3f. Balance `{` `}` across the math body
+                body = balanceCurlyBraces(body);
+                // 3g. Balance `\left` / `\right` delimiters
+                body = balanceLeftRightDelimiters(body);
+                // 3h. Preprocess `\ce{...}` / `\pu{...}` inner brackets & sequences
+                body = preprocessChemCommandsInChunk(body);
+                // 3i. Repair `()` / `[]` nesting on chemical math expressions outside `\ce{...}`
+                if (isChemicalMathExpression(body)) {
+                    body = repairChemicalBrackets(body, true, true);
+                }
+
+                return `${wrapped.open}${body}${wrapped.close}`;
+            }
+
+            // Unprotected plain text:
+            // 3j. Repair naked `\ce{...}` / `\pu{...}` blocks (and temporarily stash them so plain-text backslash pass won't touch them)
+            let plain = seg.value;
+            if (plain.includes('\\ce') || plain.includes('\\pu')) {
+                plain = preprocessChemCommandsInChunk(plain);
+            }
+
+            const nakedChemStash: string[] = [];
+            if (plain.includes('\\ce') || plain.includes('\\pu')) {
+                let ncOut = '';
+                let ncCursor = 0;
+                const ncRegex = /\\(ce|pu)\b/g;
+                while (ncCursor < plain.length) {
+                    ncRegex.lastIndex = ncCursor;
+                    const m = ncRegex.exec(plain);
+                    if (!m) {
+                        ncOut += plain.slice(ncCursor);
+                        break;
+                    }
+                    ncOut += plain.slice(ncCursor, m.index);
+                    const grp = consumeBalancedGroup(plain, m.index + m[0].length, '{', '}');
+                    if (grp) {
+                        const idx = nakedChemStash.length;
+                        nakedChemStash.push(plain.slice(m.index, grp.nextPos));
+                        ncOut += `__NAKED_CHEM_${idx}__`;
+                        ncCursor = grp.nextPos;
+                    } else {
+                        ncOut += m[0];
+                        ncCursor = m.index + m[0].length;
+                    }
+                }
+                plain = ncOut;
+            }
+
+            // 3k. Escape standalone backslashes in plain prose
+            plain = escapeStandaloneBackslashesInPlainText(plain);
+
+            if (nakedChemStash.length > 0) {
+                plain = plain.replace(/__NAKED_CHEM_(\d+)__/g, (_, idx) => nakedChemStash[Number(idx)] ?? '');
+            }
+
+            return plain;
+        })
+        .join('');
+
+    // 4. Restore protected graphics & verbatim blocks
+    if (protectedBlocks.length > 0) {
+        res = res.replace(/__LATEX_PREPROC_BLOCK_(\d+)__/g, (_, idx) => protectedBlocks[Number(idx)] ?? '');
+    }
+
+    return res;
+}
 
 /**
  * Scans an unprotected plain-text segment for naked LaTeX math/chemistry commands
@@ -1160,7 +2058,7 @@ function wrapNakedLatexCommandsBalanced(plain: string): string {
 export function autoFormatMathInText(text: string): string {
     if (!text || typeof text !== 'string') return '';
 
-    let result = cleanUnescapedNewlines(text);
+    let result = preprocessLatexForMathJax(text);
 
     // 0. Normalize siunitx commands (\SI, \qty, \si, \unit, \num) both inside and outside math
     result = normalizeSiunitxCommands(result);
@@ -1242,6 +2140,7 @@ export function convertLatexCommandsToHtml(text: string): string {
             .replace(/\\textbullet\b/g, '•')
             .replace(/\\textendash\b/g, '–')
             .replace(/\\textemdash\b/g, '—')
+            .replace(/\\textbackslash(?:\{\}|\b)/g, '\\')
             .replace(/\\ldots\b/g, '…')
             .replace(/\\dots\b/g, '…')
             // Handle 2-arg textcolor / colorbox safely

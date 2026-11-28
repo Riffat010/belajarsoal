@@ -1,5 +1,5 @@
 import { Question, Quote, AutoSaveDraft, UserData } from '../types';
-import { autoFormatMathInText } from '../utils/mathUtils';
+import { autoFormatMathInText, preprocessLatexForMathJax } from '../utils/mathUtils';
 import { compileTikzToPngDataUrl, extractEmbeddedTikz, hasTikzEnvironment } from './latexExportService';
 
 // All AI model requests are securely routed via backend Express proxy endpoints (/api/gemini/chat and /api/chat)
@@ -1039,11 +1039,20 @@ User Supplementary Notes / Keterangan:
                 }
             }
 
+            if (refContent && qItem.referenceType !== 'diagram' && qItem.referenceType !== 'image') {
+                refContent = preprocessLatexForMathJax(refContent);
+            }
+
             let finalChoices = qItem.choices || undefined;
-            let finalCorrectAnswer = qItem.correctAnswer || undefined;
+            let finalCorrectAnswer =
+                typeof qItem.correctAnswer === 'string'
+                    ? preprocessLatexForMathJax(qItem.correctAnswer)
+                    : qItem.correctAnswer || undefined;
 
             if (qItem.type === 'multiple-choice' && Array.isArray(qItem.choices) && qItem.choices.length > 0) {
-                const autoFormattedChoices = qItem.choices.map((c: string) => autoFormatMathInText(c || ""));
+                const autoFormattedChoices = qItem.choices.map((c: string) =>
+                    autoFormatMathInText(preprocessLatexForMathJax(c || ""))
+                );
                 const { sortedChoices, newCorrectAnswer } = enforceChoicesLengthAlgorithm(autoFormattedChoices, qItem.correctAnswer || "A");
                 finalChoices = sortedChoices;
                 finalCorrectAnswer = newCorrectAnswer;
@@ -1058,13 +1067,13 @@ User Supplementary Notes / Keterangan:
                 graphicMode: currentGraphicMode,
                 imagePrompt: qItem.imagePrompt || undefined,
                 requiresDrawing: qItem.requiresDrawing === true,
-                question: autoFormatMathInText(autoFormatLayout(qItem.question)),
+                question: autoFormatMathInText(preprocessLatexForMathJax(autoFormatLayout(qItem.question))),
                 choices: finalChoices,
                 correctAnswer: finalCorrectAnswer,
-                explanation: autoFormatMathInText(autoFormatLayout(qItem.explanation)),
+                explanation: autoFormatMathInText(preprocessLatexForMathJax(autoFormatLayout(qItem.explanation))),
                 cognitiveLevel: qItem.cognitiveLevel || "Unspecified",
                 indicator: qItem.indicator || `Indicator for Q#${currentNo}`,
-                latexTable: qItem.latexTable || null,
+                latexTable: qItem.latexTable ? preprocessLatexForMathJax(qItem.latexTable) : null,
                 referenceIdFrom: qItem.referenceIdFrom || null,
                 referenceIdTo: qItem.referenceIdTo || null,
                 referenceType: qItem.referenceType || null,
@@ -1158,8 +1167,8 @@ export const generateIeltsQuestions = async (engine: 'nvidia' | 'gemini' = 'gemi
                 id: q.id,
                 type: 'essay' as const,
                 diagram: img,
-                question: autoFormatLayout(q.question),
-                explanation: autoFormatLayout(q.explanation),
+                question: preprocessLatexForMathJax(autoFormatLayout(q.question)),
+                explanation: preprocessLatexForMathJax(autoFormatLayout(q.explanation)),
                 cognitiveLevel: q.cognitiveLevel || "Analysis & Synthesis",
                 indicator: "IELTS Writing Task 1",
                 requiresDrawing: false

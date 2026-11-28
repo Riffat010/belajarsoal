@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import {
   autoFormatMathInText,
-  cleanUnescapedNewlines,
   convertLatexCommandsToHtml,
   convertLatexEnvironmentsToHtml,
+  preprocessLatexForMathJax,
   sanitizeMathSegmentForDom,
   splitProtectedSegments,
 } from '../utils/mathUtils';
@@ -27,8 +27,9 @@ const MathJaxComponent: React.FC<MathJaxComponentProps> = ({ content }) => {
   const processedContent = useMemo(() => {
     if (!content || typeof content !== 'string') return '';
 
-    // 1. Clean unescaped literal \n and recover JSON control chars (strictly preserving \rightarrow, \right, \rho, \N, etc.)
-    let text = cleanUnescapedNewlines(content);
+    // 1. Preprocess LaTeX: normalize newlines, escape standalone backslashes & unescaped %,
+    //    and repair incorrectly nested / unbalanced brackets in chemical equations & math blocks
+    let text = preprocessLatexForMathJax(content);
 
     // 2. Recursively convert ALL non-math LaTeX environments (enumerate, itemize, description,
     //    tabular, tabularx, longtable, center, quote, verbatim, lstlisting, theorem, proof, tcolorbox,

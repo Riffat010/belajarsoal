@@ -7,7 +7,7 @@ import { Lightbulb, Pencil, AlertCircle, Lock, ShieldCheck, History, X, FileText
 import SecurityScannerModal from './SecurityScannerModal';
 import { isSessionActive, getRemainingSessionSeconds } from '../services/securityService';
 import { getAutoSaveDrafts, AUTO_SAVE_EVENT } from '../services/autoSaveService';
-import { autoFormatMathInText } from '../utils/mathUtils';
+import { autoFormatMathInText, preprocessLatexForMathJax } from '../utils/mathUtils';
 import { compileTikzToPngDataUrl, extractEmbeddedTikz, hasTikzEnvironment } from '../services/latexExportService';
 
 interface StartScreenProps {
@@ -206,10 +206,10 @@ const StartScreen: React.FC<StartScreenProps> = ({ onStart }) => {
 
                 const resolvedChoices =
                     resolvedType === 'multiple-choice' && Array.isArray(item.choices)
-                        ? item.choices.map((c: any) => autoFormatMathInText(String(c ?? '')))
+                        ? item.choices.map((c: any) => autoFormatMathInText(preprocessLatexForMathJax(String(c ?? ''))))
                         : undefined;
 
-                let rawQuestionText = item.question;
+                let rawQuestionText = preprocessLatexForMathJax(item.question);
                 let tikzCode = typeof item.tikzCode === 'string' && item.tikzCode.trim() && item.tikzCode.trim() !== 'null'
                     ? item.tikzCode.trim()
                     : null;
@@ -275,6 +275,24 @@ const StartScreen: React.FC<StartScreenProps> = ({ onStart }) => {
                     }
                 }
 
+                if (refContent && item.referenceType !== 'diagram' && item.referenceType !== 'image') {
+                    refContent = preprocessLatexForMathJax(refContent);
+                }
+
+                const rawCorrectAnswer =
+                    item.correctAnswer !== undefined && item.correctAnswer !== null
+                        ? String(item.correctAnswer).trim()
+                        : undefined;
+                const preprocessedCorrectAnswer =
+                    rawCorrectAnswer !== undefined
+                        ? preprocessLatexForMathJax(rawCorrectAnswer)
+                        : undefined;
+
+                const preprocessedLatexTable =
+                    typeof item.latexTable === 'string' && item.latexTable.trim() && item.latexTable !== 'null'
+                        ? preprocessLatexForMathJax(item.latexTable.trim())
+                        : null;
+
                 compiledQuestions.push({
                     id: typeof item.id === 'number' ? item.id : compiledQuestions.length + 1,
                     category: typeof item.category === 'string' ? item.category : 'Umum',
@@ -286,11 +304,11 @@ const StartScreen: React.FC<StartScreenProps> = ({ onStart }) => {
                     requiresDrawing: item.requiresDrawing === true,
                     question: autoFormatMathInText(rawQuestionText),
                     choices: resolvedChoices,
-                    correctAnswer: item.correctAnswer !== undefined && item.correctAnswer !== null ? String(item.correctAnswer).trim() : undefined,
-                    explanation: typeof item.explanation === 'string' ? autoFormatMathInText(item.explanation) : '',
+                    correctAnswer: preprocessedCorrectAnswer,
+                    explanation: typeof item.explanation === 'string' ? autoFormatMathInText(preprocessLatexForMathJax(item.explanation)) : '',
                     cognitiveLevel: typeof item.cognitiveLevel === 'string' ? item.cognitiveLevel : 'Unspecified',
                     indicator: typeof item.indicator === 'string' ? item.indicator : `Indikator Soal #${i + 1}`,
-                    latexTable: typeof item.latexTable === 'string' && item.latexTable.trim() && item.latexTable !== 'null' ? item.latexTable.trim() : null,
+                    latexTable: preprocessedLatexTable,
                     referenceIdFrom: typeof item.referenceIdFrom === 'number' ? item.referenceIdFrom : null,
                     referenceIdTo: typeof item.referenceIdTo === 'number' ? item.referenceIdTo : null,
                     referenceType: item.referenceType || null,
