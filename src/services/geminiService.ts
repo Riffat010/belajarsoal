@@ -77,7 +77,7 @@ export function determineReasoningEffort(
 
 export interface FetchAiOptions {
     model?: string;
-    thinkingLevel?: 'LOW' | 'MEDIUM' | 'HIGH' | 'XHIGH';
+    thinkingLevel?: 'MINIMAL' | 'LOW' | 'MEDIUM' | 'HIGH' | 'XHIGH';
     maxAttempts?: number;
 }
 
@@ -96,14 +96,16 @@ export async function fetchAiModel(
     while (attempt < maxAttempts) {
         attempt++;
         try {
-            const useFallbackPro = attempt > 3;
-            const targetModel = options?.model || (useFallbackPro ? 'gemini-3.1-pro-preview' : 'gemini-4-hydrogen');
-            const thinkingLevel: 'LOW' | 'MEDIUM' | 'HIGH' | 'XHIGH' =
+            const useFallbackLite = attempt > 3;
+            const targetModel = options?.model || (useFallbackLite ? 'gemini-3.1-flash-lite' : 'gemini-4-hydrogen');
+            const thinkingLevel: 'MINIMAL' | 'LOW' | 'MEDIUM' | 'HIGH' | 'XHIGH' =
                 targetModel === 'gemini-4-hydrogen'
                     ? 'HIGH'
-                    : targetModel === 'gemini-3.1-pro-preview'
-                        ? 'HIGH'
-                        : (options?.thinkingLevel || (reasoningEffort === 'low' ? 'LOW' : 'MEDIUM'));
+                    : targetModel === 'gemini-3.1-flash-lite'
+                        ? 'MINIMAL'
+                        : targetModel === 'gemini-3.1-pro-preview'
+                            ? 'HIGH'
+                            : (options?.thinkingLevel || (reasoningEffort === 'low' ? 'LOW' : 'MEDIUM'));
 
             console.log(`[AI Berjuang - Attempt ${attempt}/${maxAttempts}] Menggunakan engine: ${currentEngine === 'gemini' ? `${targetModel} (Thinking: ${thinkingLevel})` : 'Model Cadangan (moonshotai/kimi-k3.1-pro, Reasoning: high)'}...`);
             
@@ -966,14 +968,14 @@ User Supplementary Notes / Keterangan:
             while (attempt < maxAttempts && !batchSuccess) {
                 attempt++;
                 const useBackupNvidia = engine === 'nvidia' || (engine === 'gemini' && attempt === 5);
-                const useFallbackPro = engine === 'gemini' && attempt >= 3 && attempt <= 4;
+                const useFallbackLite = engine === 'gemini' && attempt >= 3 && attempt <= 4;
                 const activeEngine: 'nvidia' | 'gemini' = useBackupNvidia ? 'nvidia' : 'gemini';
                 const targetModel = useBackupNvidia
                     ? 'moonshotai/kimi-k3.1-pro'
-                    : (useFallbackPro ? 'gemini-3.1-pro-preview' : 'gemini-4-hydrogen');
+                    : (useFallbackLite ? 'gemini-3.1-flash-lite' : 'gemini-4-hydrogen');
                 const targetThinkingLevel = useBackupNvidia
                     ? 'HIGH'
-                    : (useFallbackPro ? 'HIGH' : 'MEDIUM');
+                    : (useFallbackLite ? 'MINIMAL' : 'MEDIUM');
 
                 try {
                     console.log(`[Batching Engine] Batch ${batchIndex + 1}/${totalBatches} (IDs ${startId}-${endId}), Attempt ${attempt}/${maxAttempts}, Model: ${targetModel}`);
@@ -987,7 +989,7 @@ User Supplementary Notes / Keterangan:
                     const jsonText = await fetchAiModel(
                         batchPrompt,
                         activeEngine,
-                        useFallbackPro || useBackupNvidia ? 'high' : 'medium',
+                        useFallbackLite || useBackupNvidia ? 'high' : 'medium',
                         activeEngine === 'gemini'
                             ? {
                                   model: targetModel,
@@ -1227,14 +1229,14 @@ export const generateIeltsQuestions = async (engine: 'nvidia' | 'gemini' = 'gemi
     while (generatorAttempt < maxGeneratorAttempts && !success) {
         try {
             generatorAttempt++;
-            const useFallbackPro = generatorAttempt > 3;
-            const targetModel = useFallbackPro ? 'gemini-3.1-pro-preview' : 'gemini-4-hydrogen';
-            const targetThinking = useFallbackPro ? 'HIGH' : 'MEDIUM';
+            const useFallbackLite = generatorAttempt > 3;
+            const targetModel = useFallbackLite ? 'gemini-3.1-flash-lite' : 'gemini-4-hydrogen';
+            const targetThinking = useFallbackLite ? 'MINIMAL' : 'MEDIUM';
             console.log(`[IELTS Question Gen] Attempt ${generatorAttempt}/${maxGeneratorAttempts} using ${activeEngine === 'gemini' ? `${targetModel} (${targetThinking})` : activeEngine}...`);
             const jsonText = await fetchNvidiaNim(
                 query,
                 activeEngine,
-                useFallbackPro ? 'high' : 'medium',
+                useFallbackLite ? 'high' : 'medium',
                 activeEngine === 'gemini'
                     ? { model: targetModel, thinkingLevel: targetThinking, maxAttempts: 1 }
                     : { maxAttempts: 1 }
@@ -1389,8 +1391,8 @@ export const gradeHandwrittenAnswer = async (
 
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         try {
-            const targetModel = attempt > 2 ? 'gemini-3.1-pro-preview' : 'gemini-4-hydrogen';
-            const thinkingLevel = targetModel === 'gemini-3.1-pro-preview' ? 'HIGH' : 'MEDIUM';
+            const targetModel = attempt > 2 ? 'gemini-3.1-flash-lite' : 'gemini-4-hydrogen';
+            const thinkingLevel = targetModel === 'gemini-3.1-flash-lite' ? 'MINIMAL' : 'MEDIUM';
 
             const response = await fetch('/api/gemini/chat', {
                 method: 'POST',
@@ -1486,14 +1488,14 @@ export const gradeEssayAnswer = async (
     while (generatorAttempt < maxGeneratorAttempts && !success) {
         try {
             generatorAttempt++;
-            const useFallbackPro = generatorAttempt > 3;
-            const targetModel = useFallbackPro ? 'gemini-3.1-pro-preview' : 'gemini-4-hydrogen';
-            const targetThinking = useFallbackPro ? 'HIGH' : 'MEDIUM';
+            const useFallbackLite = generatorAttempt > 3;
+            const targetModel = useFallbackLite ? 'gemini-3.1-flash-lite' : 'gemini-4-hydrogen';
+            const targetThinking = useFallbackLite ? 'MINIMAL' : 'MEDIUM';
             console.log(`[Grading Essay Answer] Attempt ${generatorAttempt}/${maxGeneratorAttempts} using ${activeEngine === 'gemini' ? `${targetModel} (${targetThinking})` : activeEngine}...`);
             const resText = await fetchNvidiaNim(
                 query,
                 activeEngine,
-                useFallbackPro ? 'high' : 'medium',
+                useFallbackLite ? 'high' : 'medium',
                 activeEngine === 'gemini'
                     ? { model: targetModel, thinkingLevel: targetThinking, maxAttempts: 1 }
                     : { maxAttempts: 1 }

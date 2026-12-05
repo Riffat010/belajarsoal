@@ -3,10 +3,10 @@ import { StartData, Quote, AutoSaveDraft, Question } from '../types';
 import { generateMotivationalQuote, svgToPngBase64 } from '../services/geminiService';
 import CustomSelect from './CustomSelect';
 import { useLanguage, LanguageToggle } from '../contexts/LanguageContext';
-import { Lightbulb, Pencil, AlertCircle, Lock, ShieldCheck, History, X, FileText, MessageSquareText, Play, FileJson } from 'lucide-react';
+import { Lightbulb, Pencil, AlertCircle, Lock, ShieldCheck, History, X, FileText, MessageSquareText, Play, FileJson, Copy, Check } from 'lucide-react';
 import SecurityScannerModal from './SecurityScannerModal';
 import { isSessionActive, getRemainingSessionSeconds } from '../services/securityService';
-import { getAutoSaveDrafts, AUTO_SAVE_EVENT } from '../services/autoSaveService';
+import { getAutoSaveDrafts, AUTO_SAVE_EVENT, buildExamJsonString, copyTextToClipboard } from '../services/autoSaveService';
 import { autoFormatMathInText, preprocessLatexForMathJax } from '../utils/mathUtils';
 import { compileTikzToPngDataUrl, extractEmbeddedTikz, hasTikzEnvironment } from '../services/latexExportService';
 
@@ -103,6 +103,7 @@ const StartScreen: React.FC<StartScreenProps> = ({ onStart }) => {
     const [jsonInputText, setJsonInputText] = useState('');
     const [jsonInputError, setJsonInputError] = useState<string | null>(null);
     const [isImportingJson, setIsImportingJson] = useState(false);
+    const [copiedDraftId, setCopiedDraftId] = useState<string | null>(null);
 
     useEffect(() => {
         const updateSessionTimer = () => {
@@ -786,7 +787,36 @@ const StartScreen: React.FC<StartScreenProps> = ({ onStart }) => {
                                             </div>
                                         </div>
 
-                                        <div className="flex justify-end">
+                                        <div className="flex justify-end gap-2">
+                                            {Array.isArray(draft.rawQuestions) && draft.rawQuestions.length > 0 && (
+                                                <button
+                                                    type="button"
+                                                    onClick={async () => {
+                                                        const jsonStr = buildExamJsonString(draft.rawQuestions, {
+                                                            subject: draft.detectedSubject,
+                                                            duration: draft.detectedDuration || draft.customTime,
+                                                        });
+                                                        const copied = await copyTextToClipboard(jsonStr);
+                                                        if (copied) {
+                                                            setCopiedDraftId(draft.id);
+                                                            setTimeout(() => setCopiedDraftId((prev) => (prev === draft.id ? null : prev)), 2000);
+                                                        }
+                                                    }}
+                                                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold shadow-sm transition-colors cursor-pointer"
+                                                >
+                                                    {copiedDraftId === draft.id ? (
+                                                        <>
+                                                            <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                                                            <span>{language === 'en' ? 'Copied!' : 'Tersalin!'}</span>
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <Copy className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                                                            <span>{language === 'en' ? 'Copy JSON' : 'Salin JSON'}</span>
+                                                        </>
+                                                    )}
+                                                </button>
+                                            )}
                                             <button
                                                 type="button"
                                                 onClick={() => handleResumeDraft(draft)}

@@ -4,6 +4,7 @@ import MathJaxComponent from './MathJaxComponent';
 import LatexTableRenderer from './LatexTableRenderer';
 import { gradeHandwrittenAnswer, gradeEssayAnswer, svgToPngBase64 } from '../services/geminiService';
 import { compileTikzToPngDataUrl, extractEmbeddedTikz, hasTikzEnvironment } from '../services/latexExportService';
+import { buildExamJsonString, copyTextToClipboard } from '../services/autoSaveService';
 import { 
     CheckCircle2, 
     XCircle, 
@@ -24,6 +25,7 @@ import {
     Send,
     Sparkles,
     Check,
+    Copy,
     Lightbulb
 } from 'lucide-react';
 import { useLanguage, LanguageToggle } from '../contexts/LanguageContext';
@@ -58,6 +60,7 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
     // State untuk pencarian & tab filter
     const [searchQuery, setSearchQuery] = useState("");
     const [activeFilter, setActiveFilter] = useState<'all' | 'correct' | 'incorrect'>('all');
+    const [isJsonCopied, setIsJsonCopied] = useState(false);
     
     // State untuk accordion pembahasan (menyimpan status buka/tutup per index soal)
     const [expandedExplanations, setExpandedExplanations] = useState<Record<number, boolean>>({});
@@ -657,6 +660,31 @@ Pertanyaan siswa: "${textToSubmit}"`;
                     </div>
                     <div className="flex items-center gap-3">
                         <LanguageToggle />
+                        <button
+                            type="button"
+                            onClick={async () => {
+                                const jsonStr = buildExamJsonString(questions);
+                                const copied = await copyTextToClipboard(jsonStr);
+                                if (copied) {
+                                    setIsJsonCopied(true);
+                                    setTimeout(() => setIsJsonCopied(false), 2000);
+                                }
+                            }}
+                            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 font-bold text-xs sm:text-sm shadow-sm transition-all cursor-pointer"
+                            title={language === 'en' ? 'Copy Exam JSON' : 'Salin JSON Soal'}
+                        >
+                            {isJsonCopied ? (
+                                <>
+                                    <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                                    <span>{language === 'en' ? 'Copied!' : 'Tersalin!'}</span>
+                                </>
+                            ) : (
+                                <>
+                                    <Copy className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                                    <span>{language === 'en' ? 'Copy JSON' : 'Salin JSON'}</span>
+                                </>
+                            )}
+                        </button>
                         <button
                             onClick={onRetake}
                             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-sm transition-all"

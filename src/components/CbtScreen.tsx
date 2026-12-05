@@ -8,6 +8,7 @@ import CanvasAnswer from './CanvasAnswer';
 import LatexTableRenderer from './LatexTableRenderer';
 import { exportQuestionsToLatexZip, compileTikzToPngDataUrl, extractEmbeddedTikz, hasTikzEnvironment } from '../services/latexExportService';
 import { svgToPngBase64 } from '../services/geminiService';
+import { buildExamJsonString, copyTextToClipboard } from '../services/autoSaveService';
 import { 
     Play, 
     Pause, 
@@ -17,6 +18,7 @@ import {
     Eraser, 
     Hand, 
     Check, 
+    Copy,
     ArrowLeft, 
     ArrowRight, 
     CheckSquare, 
@@ -71,6 +73,7 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
     const [canvasTool, setCanvasTool] = useState<'pen' | 'eraser' | 'hand'>('pen');
     const answerImageInputRef = useRef<HTMLInputElement>(null);
     const [isDownloadingLatex, setIsDownloadingLatex] = useState(false);
+    const [isJsonCopied, setIsJsonCopied] = useState(false);
     const [doubtAnswers, setDoubtAnswers] = useState<{ [key: number]: boolean }>({});
     const [compiledTikzMap, setCompiledTikzMap] = useState<Record<string, string>>({});
     const [failedTikzMap, setFailedTikzMap] = useState<Record<string, boolean>>({});
@@ -116,6 +119,18 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
             alert("Gagal mengekspor PDF: " + (error.message || error));
         } finally {
             setIsDownloadingLatex(false);
+        }
+    };
+
+    const handleCopyExamJson = async () => {
+        const jsonStr = buildExamJsonString(questions, {
+            subject: startData?.detectedSubjectName,
+            duration: startData?.customTime || (time > 0 ? Math.round(time / 60) : 60),
+        });
+        const copied = await copyTextToClipboard(jsonStr);
+        if (copied) {
+            setIsJsonCopied(true);
+            setTimeout(() => setIsJsonCopied(false), 2000);
         }
     };
 
@@ -576,6 +591,28 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                 </div>
                 
                 <div className="flex items-center gap-2 sm:gap-3">
+                    {/* COPY JSON BUTTON */}
+                    <button
+                        type="button"
+                        onClick={handleCopyExamJson}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 shadow-sm border bg-white border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-blue-400 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-600 cursor-pointer"
+                        title={language === 'en' ? 'Copy Exam JSON' : 'Salin JSON Soal'}
+                    >
+                        {isJsonCopied ? (
+                            <>
+                                <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                                <span className="hidden md:inline">{language === 'en' ? 'Copied!' : 'Tersalin!'}</span>
+                                <span className="md:hidden">OK</span>
+                            </>
+                        ) : (
+                            <>
+                                <Copy className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                                <span className="hidden md:inline">{language === 'en' ? 'Copy JSON' : 'Salin JSON'}</span>
+                                <span className="md:hidden">JSON</span>
+                            </>
+                        )}
+                    </button>
+
                     {/* EXPORT LATEX BUTTON */}
                     <button 
                         onClick={handleOpenLatexModal}

@@ -2,12 +2,13 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { Question, UserData, View, StartData } from './types';
 import { generateIeltsQuestions, generateFreestyleQuestions } from './services/geminiService';
 import { exportQuestionsToLatexZip } from './services/latexExportService';
-import { createAutoSaveId, deleteAutoSaveDraft, getAutoSaveDraftById } from './services/autoSaveService';
+import { createAutoSaveId, deleteAutoSaveDraft, getAutoSaveDraftById, buildExamJsonString, copyTextToClipboard } from './services/autoSaveService';
 import StartScreen from './components/StartScreen';
 import CbtScreen from './components/CbtScreen';
 import ResultScreen from './components/ResultScreen';
 import Loader from './components/Loader';
 import { useLanguage } from './contexts/LanguageContext';
+import { Copy, Check } from 'lucide-react';
 
 const App: React.FC = () => {
     const { language, t } = useLanguage();
@@ -27,6 +28,7 @@ const App: React.FC = () => {
     const [testSettings, setTestSettings] = useState<{ mode: 'ielts' | 'freestyle'; time: number }>({ mode: 'ielts', time: 60 * 60 });
     const [loadingProgress, setLoadingProgress] = useState<number | null>(null);
     const [loadingStage, setLoadingStage] = useState<string | null>(null);
+    const [isPartialJsonCopied, setIsPartialJsonCopied] = useState(false);
     
     const isMountedRef = useRef(true);
     useEffect(() => {
@@ -189,6 +191,8 @@ const App: React.FC = () => {
     // Render Logic untuk Error Overlay di Start Screen
     const renderErrorOverlay = () => {
         if (view === 'start' && errorData) {
+            const activeDraft = activeDraftIdRef.current ? getAutoSaveDraftById(activeDraftIdRef.current) : undefined;
+            const partialQuestions = questions.length > 0 ? questions : (activeDraft?.rawQuestions || []);
             return (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 animate-fade-in">
                     <div className="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-2xl max-w-sm w-full border border-red-200 dark:border-red-900">
@@ -198,26 +202,26 @@ const App: React.FC = () => {
                         </div>
                         <p className="text-sm text-slate-600 dark:text-slate-300 mb-6">{errorData.message}</p>
                         
-                        {questions.length > 0 && (
+                        {partialQuestions.length > 0 && (
                             <div className="mb-4 bg-blue-50 dark:bg-blue-900/30 p-3 rounded-lg">
                                 <p className="text-xs font-bold text-blue-700 dark:text-blue-300 mb-1">{t.savedProgress}</p>
                                 <p className="text-sm text-slate-700 dark:text-slate-200">
                                     {language === 'en' ? (
-                                        <>Successfully generated <strong>{questions.length}</strong> questions.</>
+                                        <>Successfully generated <strong>{partialQuestions.length}</strong> questions.</>
                                     ) : (
-                                        <>Berhasil membuat <strong>{questions.length}</strong> soal.</>
+                                        <>Berhasil membuat <strong>{partialQuestions.length}</strong> soal.</>
                                     )}
                                 </p>
                             </div>
                         )}
 
                         <div className="flex flex-col gap-3">
-                            {errorData.canResume && questions.length > 0 ? (
+                            {(errorData.canResume || activeDraft) && partialQuestions.length > 0 ? (
                                 <button 
                                     onClick={handleResume}
                                     className="w-full py-3 bg-green-600 hover:bg-green-700 text-white rounded-lg font-bold shadow-md transition-all flex items-center justify-center gap-2"
                                 >
-                                    <span>⏩</span> {t.resumeButton} ({questions.length + 1}...)
+                                    <span>⏩</span> {t.resumeButton} ({partialQuestions.length + 1}...)
                                 </button>
                             ) : (
                                 <button 
@@ -225,6 +229,36 @@ const App: React.FC = () => {
                                     className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold shadow-md transition-all"
                                 >
                                     {t.retryButton}
+                                </button>
+                            )}
+
+                            {partialQuestions.length > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={async () => {
+                                        const jsonStr = buildExamJsonString(partialQuestions, {
+                                            subject: activeDraft?.detectedSubject || lastStartData?.detectedSubjectName,
+                                            duration: activeDraft?.detectedDuration || activeDraft?.customTime || lastStartData?.customTime,
+                                        });
+                                        const copied = await copyTextToClipboard(jsonStr);
+                                        if (copied) {
+                                            setIsPartialJsonCopied(true);
+                                            setTimeout(() => setIsPartialJsonCopied(false), 2000);
+                                        }
+                                    }}
+                                    className="w-full py-2.5 bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-600 rounded-lg font-bold hover:bg-slate-50 dark:hover:bg-slate-600 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                                >
+                                    {isPartialJsonCopied ? (
+                                        <>
+                                            <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                                            <span>{language === 'en' ? 'Copied!' : 'Tersalin!'}</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Copy className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                                            <span>{language === 'en' ? 'Copy JSON' : 'Salin JSON'}</span>
+                                        </>
+                                    )}
                                 </button>
                             )}
                             

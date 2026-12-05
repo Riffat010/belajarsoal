@@ -151,6 +151,8 @@ const resolveThinkingLevel = (level?: string): ThinkingLevel => {
     switch ((level || '').toUpperCase()) {
         case 'XHIGH':
             return ThinkingLevel.XHIGH;
+        case 'MINIMAL':
+            return ThinkingLevel.MINIMAL;
         case 'MEDIUM':
             return ThinkingLevel.MEDIUM;
         case 'LOW':
@@ -162,21 +164,70 @@ const resolveThinkingLevel = (level?: string): ThinkingLevel => {
 };
 
 const isNotFoundError = (e: any): boolean => {
-    const errMsg = e?.message || '';
+    const errMsg = String(e?.message || '');
     return e?.status === 404 || errMsg.includes('404') || errMsg.includes('NOT_FOUND');
+};
+
+const isQuotaOrRateLimitError = (e: any): boolean => {
+    const errMsg = String(e?.message || '');
+    return (
+        e?.status === 429 ||
+        errMsg.includes('429') ||
+        errMsg.includes('RESOURCE_EXHAUSTED') ||
+        errMsg.includes('Quota exceeded') ||
+        errMsg.includes('rate-limit')
+    );
+};
+
+const isThinkingConfigError = (e: any): boolean => {
+    const errMsg = String(e?.message || '').toLowerCase();
+    return (
+        (e?.status === 400 || errMsg.includes('400') || errMsg.includes('invalid_argument')) &&
+        (errMsg.includes('thinking') || errMsg.includes('thinkinglevel') || errMsg.includes('thinkingconfig'))
+    );
+};
+
+const isRetryableTransientError = (e: any): boolean => {
+    const errMsg = String(e?.message || '');
+    return (
+        e?.status === 503 ||
+        e?.status === 500 ||
+        errMsg.includes('503') ||
+        errMsg.includes('UNAVAILABLE') ||
+        errMsg.includes('high demand') ||
+        errMsg.includes('INTERNAL')
+    );
 };
 
 const generateContentWithRetry = async (params: any, customModels?: string[]) => {
     const keys = getGeminiKeys();
     if (keys.length === 0) {
-        throw new Error("Gemini API Key is not set in environment variables");
+        const noKeyErr: any = new Error("Gemini API Key is not set in environment variables");
+        noKeyErr.status = 500;
+        throw noKeyErr;
     }
 
-    const baseModels = customModels || ['gemini-4-hydrogen'];
+    const requestedModels = Array.isArray(customModels) && customModels.length > 0
+        ? customModels
+        : ['gemini-4-hydrogen'];
+
+    // Build deduplicated ordered model fallback list using active free-tier-capable models
+    const modelFallbacks: string[] = [...requestedModels];
+    if (!modelFallbacks.includes('gemini-4-hydrogen')) {
+        modelFallbacks.push('gemini-4-hydrogen');
+    }
+    if (!modelFallbacks.includes('gemini-3.1-flash-lite')) {
+        modelFallbacks.push('gemini-3.1-flash-lite');
+    }
+
     let lastError: any = null;
 
-    const tryModelAcrossKeys = async (model: string) => {
-        const effectiveConfig = { ...(params.config || {}) };
+    const buildEffectiveConfig = (model: string, stripThinking: boolean = false) => {
+        const effectiveConfig: any = { ...(params.config || {}) };
+        if (stripThinking) {
+            delete effectiveConfig.thinkingConfig;
+            return effectiveConfig;
+        }
         if (model === 'gemini-4-hydrogen') {
             effectiveConfig.thinkingConfig = {
                 ...(effectiveConfig.thinkingConfig || {}),
@@ -187,34 +238,75 @@ const generateContentWithRetry = async (params: any, customModels?: string[]) =>
                 ...(effectiveConfig.thinkingConfig || {}),
                 thinkingLevel: ThinkingLevel.HIGH,
             };
+        } else if (model === 'gemini-3.1-flash-lite') {
+            // gemini-3.1-flash-lite defaults to MINIMAL thinking and avoids 400s if unsupported thinking levels are passed
+            effectiveConfig.thinkingConfig = {
+                thinkingLevel: ThinkingLevel.MINIMAL,
+            };
         }
+        return effectiveConfig;
+    };
 
+    const tryModelAcrossKeys = async (model: string) => {
         const apiVersions = ['v1beta', 'v1'];
 
         for (let keyIdx = 0; keyIdx < keys.length; keyIdx++) {
             for (const apiVersion of apiVersions) {
                 const ai = createGenAIClient(keys[keyIdx], apiVersion);
                 let tryNextApiVersion = false;
+                let stripThinking = apiVersion === 'v1';
 
                 for (let attempt = 0; attempt < 2; attempt++) {
                     try {
-                        return await ai.models.generateContent({
+                        const effectiveConfig = buildEffectiveConfig(model, stripThinking);
+                        const response = await ai.models.generateContent({
                             ...params,
                             config: effectiveConfig,
                             model,
                         });
+                        const text = response?.text;
+                        if (typeof text !== 'string' || !text.trim()) {
+                            const emptyErr: any = new Error(`Model ${model} returned an empty response`);
+                            emptyErr.status = 502;
+                            throw emptyErr;
+                        }
+                        return response;
                     } catch (e: any) {
                         lastError = e;
-                        const errMsg = e?.message || '';
+                        const errMsg = String(e?.message || '');
+
+                        if (isThinkingConfigError(e) && !stripThinking) {
+                            console.warn(`[Gemini] ${model} (${apiVersion}) rejected thinkingConfig, retrying without thinkingConfig...`);
+                            stripThinking = true;
+                            continue;
+                        }
+
                         if (isNotFoundError(e)) {
                             console.warn(`[Gemini] Model ${model} (${apiVersion}) returned 404 NOT_FOUND.`);
                             tryNextApiVersion = true;
                             break;
                         }
-                        if (e?.status === 503 || errMsg.includes('503') || errMsg.includes('UNAVAILABLE') || errMsg.includes('high demand')) {
-                            await new Promise(r => setTimeout(r, 800 * (attempt + 1)));
+
+                        if (isQuotaOrRateLimitError(e)) {
+                            console.warn(`[Gemini] Model ${model} key #${keyIdx + 1} hit 429 quota/rate limit.`);
+                            // Immediately fail over to next key/model when daily/zero quota is hit
+                            if (errMsg.includes('limit: 0') || errMsg.includes('PerDay') || attempt >= 1) {
+                                tryNextApiVersion = false;
+                                break;
+                            }
+                            await new Promise(r => setTimeout(r, 500));
                             continue;
                         }
+
+                        if (isRetryableTransientError(e)) {
+                            if (attempt === 0) {
+                                await new Promise(r => setTimeout(r, 500));
+                                continue;
+                            }
+                            tryNextApiVersion = false;
+                            break;
+                        }
+
                         tryNextApiVersion = false;
                         break;
                     }
@@ -233,28 +325,87 @@ const generateContentWithRetry = async (params: any, customModels?: string[]) =>
         return null;
     };
 
-    for (const model of baseModels) {
+    for (let i = 0; i < modelFallbacks.length; i++) {
+        const model = modelFallbacks[i];
         const res = await tryModelAcrossKeys(model);
         if (res) return res;
+        if (i < modelFallbacks.length - 1) {
+            console.warn(`[Gemini Model Failover] ${model} tidak tersedia/gagal, beralih ke ${modelFallbacks[i + 1]}...`);
+        }
     }
 
-    // If a preview model (like gemini-3.1-pro-preview) returned 404 NOT_FOUND on all API versions & keys,
-    // fall back to active model gemini-4-hydrogen so generation does not stall on 404.
-    if (baseModels.includes('gemini-3.1-pro-preview') && !baseModels.includes('gemini-4-hydrogen') && isNotFoundError(lastError)) {
-        console.warn('[Gemini] gemini-3.1-pro-preview tidak tersedia (404), beralih ke model aktif gemini-4-hydrogen...');
-        const fallbackRes = await tryModelAcrossKeys('gemini-4-hydrogen');
-        if (fallbackRes) return fallbackRes;
+    throw lastError || new Error('All Gemini models and keys failed.');
+};
+
+const normalizeMessagesForGemini = (messages: any[]): { contents: any[]; systemInstruction?: string } => {
+    const systemParts: string[] = [];
+    const normalized: { role: 'user' | 'model'; parts: any[] }[] = [];
+
+    for (const msg of messages) {
+        if (!msg || typeof msg !== 'object') continue;
+
+        const rawRole = typeof msg.role === 'string' ? msg.role.toLowerCase() : 'user';
+        if (rawRole === 'system') {
+            if (typeof msg.content === 'string' && msg.content.trim()) {
+                systemParts.push(msg.content.trim());
+            } else if (Array.isArray(msg.parts)) {
+                const sysText = msg.parts.map((p: any) => (typeof p?.text === 'string' ? p.text : '')).join('\n').trim();
+                if (sysText) systemParts.push(sysText);
+            }
+            continue;
+        }
+
+        const role: 'user' | 'model' = rawRole === 'model' || rawRole === 'assistant' ? 'model' : 'user';
+        let parts: any[] = [];
+
+        if (Array.isArray(msg.parts)) {
+            parts = msg.parts.filter((p: any) => {
+                if (!p || typeof p !== 'object') return false;
+                if (typeof p.text === 'string') return p.text.trim().length > 0;
+                return Boolean(p.inlineData || p.fileData);
+            });
+        } else if (typeof msg.content === 'string') {
+            if (msg.content.trim().length > 0) {
+                parts = [{ text: msg.content }];
+            }
+        } else if (Array.isArray(msg.content)) {
+            for (const block of msg.content) {
+                if (typeof block === 'string' && block.trim()) {
+                    parts.push({ text: block });
+                } else if (block && typeof block === 'object') {
+                    if (block.type === 'text' && typeof block.text === 'string' && block.text.trim()) {
+                        parts.push({ text: block.text });
+                    } else if (typeof block.text === 'string' && block.text.trim()) {
+                        parts.push({ text: block.text });
+                    }
+                }
+            }
+        }
+
+        if (parts.length === 0) continue;
+
+        const last = normalized[normalized.length - 1];
+        if (last && last.role === role) {
+            last.parts.push(...parts);
+        } else {
+            normalized.push({ role, parts });
+        }
     }
 
-    throw lastError;
+    return {
+        contents: normalized,
+        systemInstruction: systemParts.length > 0 ? systemParts.join('\n\n') : undefined,
+    };
 };
 
 app.post('/api/gemini/chat', async (req, res) => {
     try {
-        const { prompt, messages, model, thinkingLevel, imageBase64, imageMimeType } = req.body;
-        const targetModel = model || 'gemini-4-hydrogen';
+        const { prompt, messages, model, thinkingLevel, imageBase64, imageMimeType } = req.body || {};
+        const targetModel = typeof model === 'string' && model.trim() ? model.trim() : 'gemini-4-hydrogen';
 
-        let contents: any = messages && Array.isArray(messages) ? messages : prompt;
+        let contents: any = undefined;
+        let systemInstruction: string | undefined = undefined;
+
         if (typeof imageBase64 === 'string' && imageBase64.trim().length > 0) {
             let cleanBase64 = imageBase64.trim();
             let resolvedMimeType = typeof imageMimeType === 'string' && /^image\/[a-zA-Z0-9.+-]+$/.test(imageMimeType.trim())
@@ -267,6 +418,10 @@ app.post('/api/gemini/chat', async (req, res) => {
                 cleanBase64 = dataUrlMatch[2];
             }
 
+            if (!cleanBase64) {
+                return res.status(400).json({ error: 'Invalid imageBase64 payload.' });
+            }
+
             contents = {
                 parts: [
                     {
@@ -276,10 +431,26 @@ app.post('/api/gemini/chat', async (req, res) => {
                         },
                     },
                     {
-                        text: typeof prompt === 'string' ? prompt : '',
+                        text: typeof prompt === 'string' && prompt.trim().length > 0
+                            ? prompt
+                            : 'Analyze this image.',
                     },
                 ],
             };
+        } else if (Array.isArray(messages) && messages.length > 0) {
+            const normalized = normalizeMessagesForGemini(messages);
+            if (normalized.contents.length > 0) {
+                contents = normalized.contents;
+                systemInstruction = normalized.systemInstruction;
+            }
+        }
+
+        if (!contents && typeof prompt === 'string' && prompt.trim().length > 0) {
+            contents = prompt;
+        }
+
+        if (!contents) {
+            return res.status(400).json({ error: 'prompt, messages, or imageBase64 is required.' });
         }
 
         const resolvedThinkingLevel =
@@ -289,25 +460,31 @@ app.post('/api/gemini/chat', async (req, res) => {
                     ? ThinkingLevel.HIGH
                     : resolveThinkingLevel(thinkingLevel);
 
+        const requestConfig: any = {
+            thinkingConfig: {
+                thinkingLevel: resolvedThinkingLevel,
+            },
+        };
+        if (systemInstruction) {
+            requestConfig.systemInstruction = systemInstruction;
+        }
+
         const response = await generateContentWithRetry(
             {
                 contents,
-                config: {
-                    thinkingConfig: {
-                        thinkingLevel: resolvedThinkingLevel,
-                    },
-                },
+                config: requestConfig,
             },
             [targetModel]
         );
-        const text = response.text;
+        const text = response?.text;
         if (!text || !text.trim()) {
             throw new Error(`Model ${targetModel} returned an empty response`);
         }
         res.json({ choices: [{ message: { content: text } }] });
     } catch (e: any) {
-        console.error("Gemini Chat Error:", e);
-        res.status(500).send(e.message || 'Error generating chat response');
+        console.error("Gemini Chat Error:", e?.message || e);
+        const statusCode = typeof e?.status === 'number' && e.status >= 400 && e.status < 600 ? e.status : 500;
+        res.status(statusCode).json({ error: e?.message || 'Error generating chat response' });
     }
 });
 
@@ -315,6 +492,8 @@ const NVIDIA_ALLOWED_MODELS = new Set(['moonshotai/kimi-k3.1-pro']);
 const ALLOWED_REASONING_EFFORTS = new Set(['low', 'medium', 'high']);
 
 app.post('/api/chat', async (req, res) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 48000);
     try {
         const nvidiaApiKey = (process.env.NVIDIA_API_KEY || '').trim();
         if (!nvidiaApiKey) {
@@ -358,7 +537,8 @@ app.post('/api/chat', async (req, res) => {
                 seed: resolvedSeed,
                 stream: false,
                 reasoning_effort: resolvedReasoningEffort
-            })
+            }),
+            signal: controller.signal,
         });
 
         if (!response.ok) {
@@ -369,8 +549,11 @@ app.post('/api/chat', async (req, res) => {
         const data = await response.json();
         res.json(data);
     } catch (e: any) {
+        const isAbort = e?.name === 'AbortError';
         console.error("NVIDIA Proxy Error:", e?.message || 'Unknown error');
-        res.status(500).json({ error: e?.message || 'Error proxying to NVIDIA' });
+        res.status(isAbort ? 504 : 500).json({ error: isAbort ? 'NVIDIA API request timed out' : (e?.message || 'Error proxying to NVIDIA') });
+    } finally {
+        clearTimeout(timer);
     }
 });
 
