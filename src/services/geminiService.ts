@@ -1,6 +1,7 @@
 import { Question, Quote, AutoSaveDraft, UserData } from '../types';
 import { autoFormatMathInText, preprocessLatexForMathJax } from '../utils/mathUtils';
 import { compileTikzToPngDataUrl, extractEmbeddedTikz, hasTikzEnvironment } from './latexExportService';
+import { saveAutoSaveDraft } from './autoSaveService';
 
 // All AI model requests are securely routed via backend Express proxy endpoints (/api/gemini/chat and /api/chat)
 
@@ -99,7 +100,7 @@ export async function fetchAiModel(
             const targetModel = options?.model || (useFallbackPro ? 'gemini-3.1-pro-preview' : 'gemini-4-hydrogen');
             const thinkingLevel: 'LOW' | 'MEDIUM' | 'HIGH' | 'XHIGH' =
                 targetModel === 'gemini-4-hydrogen'
-                    ? 'MEDIUM'
+                    ? 'HIGH'
                     : targetModel === 'gemini-3.1-pro-preview'
                         ? 'HIGH'
                         : (options?.thinkingLevel || (reasoningEffort === 'low' ? 'LOW' : 'MEDIUM'));
@@ -630,8 +631,9 @@ export const detectSyllabusQuestionCount = (sourceText: string, keterangan: stri
 };
 
 // -------------------------------------------------------------------------
-// CORE SOAL GENERATOR: ONE-SHOT PROMPT ENGINE
-// Generates all exam questions in a single one-shot prompt for both primary and backup models
+// CORE SOAL GENERATOR: BATCHING PROMPT ENGINE WITH AUTO-SAVE & RESUME
+// Generates exam questions in reliable batches (e.g. 5 questions per batch)
+// with deduplicated indicators, model failover, and incremental Auto-Save.
 // -------------------------------------------------------------------------
 export interface FreestyleAutoSaveConfig {
     draftId: string;
@@ -642,10 +644,12 @@ export interface FreestyleAutoSaveConfig {
     customTime?: number;
 }
 
+const QUESTIONS_PER_BATCH = 5;
+
 export const generateFreestyleQuestions = async (
     source: { file?: File; prompt?: string; materialFile?: File; materialFiles?: File[] },
     keterangan?: string,
-    _existingQuestions: Question[] = [], 
+    existingQuestions: Question[] = [], 
     onProgress?: (progress: number, stageMessage?: string) => void,
     engine: 'nvidia' | 'gemini' = 'gemini',
     targetLang: 'id' | 'en' = 'id',
@@ -656,10 +660,10 @@ export const generateFreestyleQuestions = async (
         const resumeDraft = autoSaveConfig?.resumeDraft;
         const effectiveKeterangan = resumeDraft ? resumeDraft.keterangan : (keterangan || "");
 
-        console.log(`Generating freestyle questions using ${engine === 'gemini' ? 'Model Utama' : 'Model Cadangan (moonshotai/kimi-k3.1-pro)'} one-shot pipeline (Language: ${targetLang})...`);
+        console.log(`Generating freestyle questions using ${engine === 'gemini' ? 'Model Utama' : 'Model Cadangan (moonshotai/kimi-k3.1-pro)'} batching pipeline (Language: ${targetLang})...`);
         onProgress?.(5, isEn
-            ? (resumeDraft ? "Loading saved progress..." : "Analyzing user input & requirements...")
-            : (resumeDraft ? "Memuat progres tersimpan..." : "Menganalisis masukan pengguna..."));
+            ? (resumeDraft ? "Loading saved batch progress..." : "Analyzing user input & requirements...")
+            : (resumeDraft ? "Memuat progres batch tersimpan..." : "Menganalisis masukan pengguna..."));
         localStorage.removeItem("detectedSubjectName");
         localStorage.removeItem("detectedDate");
         localStorage.removeItem("detectedDuration");
@@ -687,7 +691,7 @@ export const generateFreestyleQuestions = async (
             isExplicit = true;
         } else {
             if (source.file) {
-                onProgress?.(10, "Mengekstrak teks dokumen PDF / MD / Silabus...");
+                onProgress?.(10, isEn ? "Extracting PDF / MD / Syllabus text..." : "Mengekstrak teks dokumen PDF / MD / Silabus...");
                 sourceText = await extractTextFromFile(source.file);
                 console.log("Syllabus text extracted successfully. Length:", sourceText.length);
             } else if (source.prompt) {
@@ -700,7 +704,7 @@ export const generateFreestyleQuestions = async (
                 for (let i = 0; i < mFiles.length; i++) {
                     const mFile = mFiles[i];
                     const fileNum = mFiles.length > 1 ? ` (${i + 1}/${mFiles.length})` : "";
-                    onProgress?.(12 + Math.round((i / mFiles.length) * 8), `Mengekstrak teks rujukan${fileNum}: ${mFile.name}...`);
+                    onProgress?.(12 + Math.round((i / mFiles.length) * 6), `Mengekstrak teks rujukan${fileNum}: ${mFile.name}...`);
                     const text = await extractTextFromFile(mFile);
                     materialText += `\n\n--- DOKUMEN RUJUKAN/BUKU PENDUKUNG: ${mFile.name} ---\n\n${text}`;
                 }
@@ -729,13 +733,9 @@ export const generateFreestyleQuestions = async (
             ? resumeDraft.title
             : (source.file?.name || (source.prompt ? source.prompt.trim() : detectedSubject || 'Soal Ujian'));
 
-        const activeEngineName = engine === 'gemini' ? 'Model Utama (gemini-4-hydrogen)' : 'Model Cadangan (moonshotai/kimi-k3.1-pro)';
-        const displayCountMsg = isExplicit 
-            ? `${detectedCount} butir soal (${pgCount} PG, ${essayCount} Essay)` 
-            : `menyesuaikan isi dokumen secara dinamis (sekitar 10-15 butir)`;
-        onProgress?.(25, isEn
-            ? `Generating all ${detectedCount} questions in one shot using ${activeEngineName}...`
-            : `Membuat seluruh ${displayCountMsg} dalam satu kali proses menggunakan ${activeEngineName}...`);
+        const sourceType: 'file' | 'prompt' = resumeDraft
+            ? resumeDraft.sourceType
+            : (source.file ? 'file' : 'prompt');
 
         const isArabicText = /arab/i.test(sourceText) || /arab/i.test(effectiveKeterangan);
 
@@ -768,57 +768,150 @@ You MUST honor the user's specific language request for all questions, choices, 
 `;
         }
 
-        let oneShotPrompt = `
-You are an elite academic exam writer specialist and curriculum assessor.
-Your task is to generate ALL high-quality, professional academic exam questions (${targetLang === 'en' && !hasExplicitUserLanguage ? 'in English' : 'in Bahasa Indonesia'}) in ONE complete response based on the following curriculum syllabus, blueprint, and indicators.
+        // Build batch schedule (e.g. 40 questions -> 8 batches of 5 questions)
+        const totalBatches = Math.max(1, Math.ceil(detectedCount / QUESTIONS_PER_BATCH));
+        const completedBatchSet = new Set<number>(resumeDraft?.completedBatchIndices || []);
+        const rawQuestionsMap = new Map<number, any>();
 
-TOTAL EXAM BLUEPRINT SPECIFICATION:
-- Total questions in full exam: ${detectedCount}
-- Total Pilihan Ganda (PG): ${pgCount} questions (IDs 1 to ${pgCount})
-- Total Essay / Uraian: ${essayCount} questions (IDs ${pgCount + 1} to ${detectedCount})
+        if (resumeDraft && Array.isArray(resumeDraft.rawQuestions)) {
+            resumeDraft.rawQuestions.forEach((rq, idx) => {
+                const qId = typeof rq?.id === 'number' && rq.id > 0 ? rq.id : idx + 1;
+                rawQuestionsMap.set(qId, { ...rq, id: qId });
+            });
+        } else if (existingQuestions && existingQuestions.length > 0 && !resumeDraft) {
+            existingQuestions.forEach((eq, idx) => {
+                const qId = typeof eq.id === 'number' && eq.id > 0 ? eq.id : idx + 1;
+                rawQuestionsMap.set(qId, { ...eq, id: qId });
+            });
+            for (let b = 0; b < totalBatches; b++) {
+                const sId = b * QUESTIONS_PER_BATCH + 1;
+                const eId = Math.min(detectedCount, (b + 1) * QUESTIONS_PER_BATCH);
+                let allInMap = true;
+                for (let qId = sId; qId <= eId; qId++) {
+                    if (!rawQuestionsMap.has(qId)) {
+                        allInMap = false;
+                        break;
+                    }
+                }
+                if (allInMap) completedBatchSet.add(b);
+            }
+        }
+
+        const previousIndicators: string[] = Array.isArray(resumeDraft?.previousIndicators)
+            ? [...resumeDraft.previousIndicators]
+            : existingQuestions.map((q) => q.indicator).filter((ind): ind is string => !!ind);
+
+        const persistDraft = () => {
+            if (!autoSaveConfig) return;
+            const orderedRaw = Array.from(rawQuestionsMap.values()).sort((a, b) => (a.id || 0) - (b.id || 0));
+            saveAutoSaveDraft({
+                id: autoSaveConfig.draftId,
+                title: draftTitle,
+                sourceType,
+                keterangan: effectiveKeterangan,
+                sourceText,
+                materialText,
+                detectedSubject,
+                detectedDate,
+                detectedDuration,
+                detectedCount,
+                pgCount,
+                essayCount,
+                totalBatches,
+                completedBatchIndices: Array.from(completedBatchSet).sort((a, b) => a - b),
+                rawQuestions: orderedRaw,
+                previousIndicators,
+                userData: autoSaveConfig.userData,
+                engine,
+                exportFormat: autoSaveConfig.exportFormat,
+                useDesmos: autoSaveConfig.useDesmos,
+                customTime: autoSaveConfig.customTime,
+                language: targetLang,
+                updatedAt: Date.now(),
+            });
+        };
+
+        const activeEngineName = engine === 'gemini' ? 'Model Utama (gemini-4-hydrogen)' : 'Model Cadangan (moonshotai/kimi-k3.1-pro)';
+        const displayCountMsg = isExplicit
+            ? `${detectedCount} butir soal (${pgCount} PG, ${essayCount} Essay)`
+            : `${detectedCount} butir soal`;
+        onProgress?.(20, isEn
+            ? `Generating ${detectedCount} questions in ${totalBatches} batches using ${activeEngineName}...`
+            : `Menghasilkan ${displayCountMsg} dalam ${totalBatches} batch menggunakan ${activeEngineName}...`);
+
+        for (let batchIndex = 0; batchIndex < totalBatches; batchIndex++) {
+            const startId = batchIndex * QUESTIONS_PER_BATCH + 1;
+            const endId = Math.min(detectedCount, (batchIndex + 1) * QUESTIONS_PER_BATCH);
+            const batchSize = endId - startId + 1;
+
+            if (completedBatchSet.has(batchIndex)) {
+                console.log(`[Batching Engine] Skipping already completed Batch ${batchIndex + 1}/${totalBatches} (IDs ${startId}-${endId}).`);
+                continue;
+            }
+
+            let batchPgCount = 0;
+            let batchEssayCount = 0;
+            for (let idNum = startId; idNum <= endId; idNum++) {
+                if (idNum <= pgCount) batchPgCount++;
+                else batchEssayCount++;
+            }
+
+            let batchTypeSpec = '';
+            if (batchPgCount === batchSize) {
+                batchTypeSpec = `- ALL ${batchSize} questions in this batch (IDs ${startId} to ${endId}) MUST be of type "multiple-choice" (Pilihan Ganda with 5 choices A-E).`;
+            } else if (batchEssayCount === batchSize) {
+                batchTypeSpec = `- ALL ${batchSize} questions in this batch (IDs ${startId} to ${endId}) MUST be of type "essay" (Soal Uraian / Esai with choices set to null).`;
+            } else {
+                const pgEndInBatch = Math.min(endId, pgCount);
+                const essayStartInBatch = Math.max(startId, pgCount + 1);
+                batchTypeSpec = `- Questions ID ${startId} to ${pgEndInBatch} MUST be of type "multiple-choice" (Pilihan Ganda with 5 choices A-E).\n- Questions ID ${essayStartInBatch} to ${endId} MUST be of type "essay" (Soal Uraian / Esai with choices set to null).`;
+            }
+
+            const recentIndicatorsText = previousIndicators.length > 0
+                ? `\nALREADY GENERATED INDICATORS/TOPICS IN PREVIOUS BATCHES (STRICTLY DO NOT REPEAT OR DUPLICATE THESE):\n${previousIndicators.slice(-30).map((ind, idx) => `- #${idx + 1}: ${ind}`).join('\n')}\n`
+                : '';
+
+            let batchPrompt = `
+You are an elite academic exam writer specialist and curriculum assessor.
+Your task is to generate high-quality, professional academic exam questions (${targetLang === 'en' && !hasExplicitUserLanguage ? 'in English' : 'in Bahasa Indonesia'}) for **Batch ${batchIndex + 1} of ${totalBatches}** based on the following curriculum syllabus, blueprint, and indicators.
+
+OVERALL EXAM BLUEPRINT SPECIFICATION:
+- Total questions in full exam: ${detectedCount} (${pgCount} PG, ${essayCount} Essay)
+- Current Batch: Batch ${batchIndex + 1} of ${totalBatches}
+- Target Question IDs for THIS batch ONLY: ID ${startId} through ID ${endId} (EXACTLY ${batchSize} questions)
 
 ${languageInstruction}
 
-YOUR MANDATORY ONE-SHOT TASK:
-- You MUST generate ALL ${detectedCount} questions in a single JSON response.
-- Your returned JSON object MUST contain a "questions" array with EXACTLY ${detectedCount} objects.
-- Question IDs MUST be assigned sequentially starting from 1 up to ${detectedCount}.
-`;
-
-        if (pgCount > 0 && essayCount === 0) {
-            oneShotPrompt += `- ALL questions (IDs 1 to ${detectedCount}) MUST be of type "multiple-choice" (Pilihan Ganda with 5 choices A-E).\n`;
-        } else if (essayCount > 0 && pgCount === 0) {
-            oneShotPrompt += `- ALL questions (IDs 1 to ${detectedCount}) MUST be of type "essay" (Soal Uraian / Esai with choices set to null).\n`;
-        } else {
-            oneShotPrompt += `- Questions from ID 1 to ${pgCount} MUST be of type "multiple-choice" (Pilihan Ganda with 5 choices A-E). Questions from ID ${pgCount + 1} to ${detectedCount} MUST be of type "essay" (Soal Uraian / Esai with choices set to null).\n`;
-        }
-
-        oneShotPrompt += `
+YOUR MANDATORY BATCH TASK:
+- Generate ONLY the ${batchSize} questions for IDs ${startId} to ${endId}. Do NOT generate questions outside IDs ${startId}-${endId}.
+- Your returned JSON object MUST contain a "questions" array with EXACTLY ${batchSize} objects with sequential IDs from ${startId} up to ${endId}.
+${batchTypeSpec}
+${recentIndicatorsText}
 Syllabus / Source Text Material:
 "${sourceText.substring(0, 20000)}"
 `;
 
-        if (materialText) {
-            oneShotPrompt += `
+            if (materialText) {
+                batchPrompt += `
 Supporting Study Material / Reference Book:
 "${materialText.substring(0, 25000)}"
 `;
-        }
+            }
 
-        if (isArabicText) {
-            oneShotPrompt += `
+            if (isArabicText) {
+                batchPrompt += `
 **STRICT ARABIC LANGUAGE SIMPLICITY AND BREVITY CONTROL**:
 - BAHASA ARAB HARUS LEBIH SIMPLE, LEBIH MUDAH DIPAHAMI, DAN LEBIH RINGKAS!
 - Keep all questions, choices, and explanations compact and diacritized with full harokat.
 `;
-        }
+            }
 
-        oneShotPrompt += `
+            batchPrompt += `
 User Supplementary Notes / Keterangan:
 "${effectiveKeterangan}"
 
 **CRITICAL FORMAT & QUALITY RULES:**
-1. Follow the syllabus indicator table closely. Each question MUST directly map to the competency/indicator corresponding to question #1 through #${detectedCount} in the syllabus grid.
+1. Follow the syllabus indicator table closely. Each question MUST directly map to the competency/indicator corresponding to question #${startId} through #${endId} in the syllabus grid.
 2. For multiple-choice, supply 5 choices (A, B, C, D, E). Follow ascending, descending, or uniform length for choices.
 3. For essay, set choices to null and provide full sample model answer in correctAnswer.
 4. Set appropriate cognitiveLevel (e.g. C3, C4, C5, C6).
@@ -839,7 +932,7 @@ User Supplementary Notes / Keterangan:
   "duration": "${detectedDuration || ''}",
   "questions": [
     {
-      "id": number,
+      "id": number, // Must be ${startId}..${endId}
       "category": "Eksakta" | "Non-Eksakta",
       "type": "multiple-choice" | "essay",
       "indicator": string,
@@ -862,94 +955,102 @@ User Supplementary Notes / Keterangan:
 }
 `;
 
-        let attempt = 0;
-        const maxAttempts = engine === 'gemini' ? 7 : 6;
-        let success = false;
-        let parsedQuestions: any[] = [];
-        let lastError: any = null;
+            let attempt = 0;
+            const maxAttempts = engine === 'gemini' ? 5 : 4;
+            let batchSuccess = false;
+            let batchParsed: any[] = [];
+            let batchLastError: any = null;
 
-        while (attempt < maxAttempts && !success) {
-            attempt++;
-            const useBackupNvidia = engine === 'nvidia' || (engine === 'gemini' && attempt === 7);
-            const useFallbackPro = engine === 'gemini' && attempt > 3 && attempt <= 6;
-            const activeEngine: 'nvidia' | 'gemini' = useBackupNvidia ? 'nvidia' : 'gemini';
-            const targetModel = useBackupNvidia
-                ? 'moonshotai/kimi-k3.1-pro'
-                : (useFallbackPro ? 'gemini-3.1-pro-preview' : 'gemini-4-hydrogen');
-            const targetThinkingLevel = useBackupNvidia
-                ? 'HIGH'
-                : (useFallbackPro ? 'HIGH' : 'MEDIUM');
+            const batchStartPct = 20 + Math.round((batchIndex / totalBatches) * 60);
 
-            try {
-                console.log(`[One-Shot Engine] Generating ${detectedCount} questions (Attempt ${attempt}/${maxAttempts}, Model: ${targetModel}, Reasoning/Thinking: ${targetThinkingLevel})...`);
-                if (useBackupNvidia && engine === 'gemini') {
+            while (attempt < maxAttempts && !batchSuccess) {
+                attempt++;
+                const useBackupNvidia = engine === 'nvidia' || (engine === 'gemini' && attempt === 5);
+                const useFallbackPro = engine === 'gemini' && attempt >= 3 && attempt <= 4;
+                const activeEngine: 'nvidia' | 'gemini' = useBackupNvidia ? 'nvidia' : 'gemini';
+                const targetModel = useBackupNvidia
+                    ? 'moonshotai/kimi-k3.1-pro'
+                    : (useFallbackPro ? 'gemini-3.1-pro-preview' : 'gemini-4-hydrogen');
+                const targetThinkingLevel = useBackupNvidia
+                    ? 'HIGH'
+                    : (useFallbackPro ? 'HIGH' : 'MEDIUM');
+
+                try {
+                    console.log(`[Batching Engine] Batch ${batchIndex + 1}/${totalBatches} (IDs ${startId}-${endId}), Attempt ${attempt}/${maxAttempts}, Model: ${targetModel}`);
                     onProgress?.(
-                        55,
+                        batchStartPct,
                         isEn
-                            ? `Attempt #${attempt}: switching to Backup Model (moonshotai/kimi-k3.1-pro, Reasoning High)...`
-                            : `Percobaan #${attempt}: beralih ke Model Cadangan (moonshotai/kimi-k3.1-pro, Reasoning High)...`
+                            ? `Batch ${batchIndex + 1}/${totalBatches}: Generating questions ${startId}-${endId} (${targetModel}${attempt > 1 ? `, retry #${attempt}` : ''})...`
+                            : `Batch ${batchIndex + 1}/${totalBatches}: Membuat soal no. ${startId}-${endId} (${targetModel}${attempt > 1 ? `, percobaan #${attempt}` : ''})...`
                     );
-                } else if (useFallbackPro && engine === 'gemini') {
-                    onProgress?.(
-                        45,
-                        isEn
-                            ? `Attempt #${attempt}: switching to gemini-3.1-pro-preview (Thinking High)...`
-                            : `Percobaan #${attempt}: beralih ke gemini-3.1-pro-preview (Thinking High)...`
-                    );
-                } else {
-                    onProgress?.(
-                        35,
-                        isEn
-                            ? `Generating ${detectedCount} questions (${targetModel})...`
-                            : `Menghasilkan ${detectedCount} soal (${targetModel})...`
-                    );
-                }
 
-                const jsonText = await fetchAiModel(
-                    oneShotPrompt,
-                    activeEngine,
-                    useFallbackPro || useBackupNvidia ? 'high' : 'medium',
-                    activeEngine === 'gemini'
-                        ? {
-                              model: targetModel,
-                              thinkingLevel: targetThinkingLevel,
-                              maxAttempts: 1,
-                          }
-                        : { maxAttempts: 1 }
-                );
-                const repairedJson = sanitizeAndRepairJson(jsonText);
-                const parsedData = JSON.parse(repairedJson);
+                    const jsonText = await fetchAiModel(
+                        batchPrompt,
+                        activeEngine,
+                        useFallbackPro || useBackupNvidia ? 'high' : 'medium',
+                        activeEngine === 'gemini'
+                            ? {
+                                  model: targetModel,
+                                  thinkingLevel: targetThinkingLevel,
+                                  maxAttempts: 1,
+                              }
+                            : { maxAttempts: 1 }
+                    );
+                    const repairedJson = sanitizeAndRepairJson(jsonText);
+                    const parsedData = JSON.parse(repairedJson);
 
-                let extractedQuestions: any[] = [];
-                if (parsedData && typeof parsedData === 'object') {
-                    extractedQuestions = parsedData.questions || (Array.isArray(parsedData) ? parsedData : []);
-                    if (parsedData.subject && parsedData.subject !== 'Umum' && (!detectedSubject || detectedSubject === 'Umum')) {
-                        detectedSubject = parsedData.subject;
+                    let extractedQuestions: any[] = [];
+                    if (parsedData && typeof parsedData === 'object') {
+                        extractedQuestions = parsedData.questions || (Array.isArray(parsedData) ? parsedData : []);
+                        if (parsedData.subject && parsedData.subject !== 'Umum' && (!detectedSubject || detectedSubject === 'Umum')) {
+                            detectedSubject = parsedData.subject;
+                        }
+                        if (parsedData.date && !detectedDate) detectedDate = parsedData.date;
+                        if (parsedData.duration && !detectedDuration) detectedDuration = parsedData.duration;
                     }
-                    if (parsedData.date && !detectedDate) detectedDate = parsedData.date;
-                    if (parsedData.duration && !detectedDuration) detectedDuration = parsedData.duration;
-                }
 
-                if (Array.isArray(extractedQuestions) && extractedQuestions.length > 0) {
-                    parsedQuestions = extractedQuestions.map((q, idx) => ({
-                        ...q,
-                        id: typeof q.id === 'number' && q.id > 0 ? q.id : idx + 1,
-                    }));
-                    success = true;
-                } else {
-                    throw new Error("Response did not contain a valid questions array.");
-                }
-            } catch (err: any) {
-                lastError = err;
-                console.warn(`[One-Shot Engine] Attempt ${attempt} (${targetModel}) failed: ${err.message || err}`);
-                if (attempt < maxAttempts) {
-                    await new Promise(r => setTimeout(r, 1500 * attempt));
+                    if (Array.isArray(extractedQuestions) && extractedQuestions.length > 0) {
+                        batchParsed = extractedQuestions.slice(0, batchSize).map((q, idx) => ({
+                            ...q,
+                            id: startId + idx,
+                        }));
+                        batchSuccess = true;
+                    } else {
+                        throw new Error(`Batch ${batchIndex + 1} did not contain a valid questions array.`);
+                    }
+                } catch (err: any) {
+                    batchLastError = err;
+                    console.warn(`[Batching Engine] Batch ${batchIndex + 1}/${totalBatches} Attempt ${attempt} (${targetModel}) failed: ${err.message || err}`);
+                    if (attempt < maxAttempts) {
+                        await new Promise(r => setTimeout(r, 1200 * attempt));
+                    }
                 }
             }
+
+            if (!batchSuccess || batchParsed.length === 0) {
+                persistDraft();
+                throw new Error(
+                    batchLastError?.message ||
+                    (isEn
+                        ? `Failed generating batch ${batchIndex + 1}/${totalBatches} (questions ${startId}-${endId}). Progress saved.`
+                        : `Gagal membuat batch ${batchIndex + 1}/${totalBatches} (soal ${startId}-${endId}). Progres sebelumnya tersimpan.`)
+                );
+            }
+
+            batchParsed.forEach((qItem) => {
+                rawQuestionsMap.set(qItem.id, qItem);
+                if (typeof qItem.indicator === 'string' && qItem.indicator.trim()) {
+                    previousIndicators.push(qItem.indicator.trim());
+                }
+            });
+            completedBatchSet.add(batchIndex);
+            persistDraft();
         }
 
-        if (!success || parsedQuestions.length === 0) {
-            throw new Error(lastError?.message || "Gagal menghasilkan butir bank soal dari silabus.");
+        const parsedQuestions = Array.from(rawQuestionsMap.values()).sort((a, b) => (a.id || 0) - (b.id || 0));
+
+        if (parsedQuestions.length === 0) {
+            throw new Error(isEn ? "Failed to generate questions from syllabus." : "Gagal menghasilkan butir bank soal dari silabus.");
         }
 
         // Save detected metadata to localStorage for DOCX/PDF exporter
@@ -963,8 +1064,8 @@ User Supplementary Notes / Keterangan:
             localStorage.setItem("detectedDuration", detectedDuration);
         }
 
-        console.log(`[One-Shot Engine Success] Successfully compiled ${parsedQuestions.length} questions out of ${detectedCount} requested.`);
-        onProgress?.(80, "Memproses gambar ilustrasi & diagram (bila diperlukan)...");
+        console.log(`[Batching Engine Success] Successfully compiled ${parsedQuestions.length} questions across ${totalBatches} batch(es).`);
+        onProgress?.(82, isEn ? "Processing illustrations & diagrams..." : "Memproses gambar ilustrasi & diagram (bila diperlukan)...");
 
         const subjectText = `${detectedSubject || ''} ${effectiveKeterangan} ${source.prompt || ''} ${source.file?.name || draftTitle}`;
         const isMathOrPhysics = /matematika|fisika|physics|math|mtk|kalkulus|aljabar|geometri|kinematika|dinamika|vektor|listrik|magnet|termodinamika/i.test(subjectText);
