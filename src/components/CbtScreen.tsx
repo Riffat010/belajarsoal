@@ -2,7 +2,12 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { Question, NavStatus, UserData, StartData } from '../types';
 import SideNav from './SideNav';
 import ImageModal from './ImageModal';
-import MathJaxComponent from './MathJaxComponent';
+import MathJaxComponent, {
+    EMPTY_HIGHLIGHTS,
+    HighlightColor,
+    HighlightTool,
+    QuestionHighlights,
+} from './MathJaxComponent';
 import ConfirmationModal from './ConfirmationModal';
 import CanvasAnswer from './CanvasAnswer';
 import LatexTableRenderer from './LatexTableRenderer';
@@ -17,6 +22,7 @@ import {
     Pencil, 
     Eraser, 
     Hand, 
+    Highlighter,
     Check, 
     Copy,
     ArrowLeft, 
@@ -77,12 +83,43 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
     const [doubtAnswers, setDoubtAnswers] = useState<{ [key: number]: boolean }>({});
     const [compiledTikzMap, setCompiledTikzMap] = useState<Record<string, string>>({});
     const [failedTikzMap, setFailedTikzMap] = useState<Record<string, boolean>>({});
+    const [activeHighlightTool, setActiveHighlightTool] = useState<HighlightTool>(null);
+    const [questionHighlights, setQuestionHighlights] = useState<Record<string, QuestionHighlights>>({});
+    const [eliminatedChoices, setEliminatedChoices] = useState<Record<number, Record<number, boolean>>>({});
+    const questionSelectionRef = useRef<((tool: HighlightColor | 'erase') => boolean) | null>(null);
+    const referenceSelectionRef = useRef<((tool: HighlightColor | 'erase') => boolean) | null>(null);
 
     const handleToggleDoubt = (index: number) => {
         setDoubtAnswers(prev => ({
             ...prev,
             [index]: !prev[index]
         }));
+    };
+
+    const handleToggleEliminateChoice = (qIndex: number, choiceIdx: number, choiceValue: string) => {
+        setEliminatedChoices(prev => {
+            const qMap = { ...(prev[qIndex] || {}) };
+            const nextEliminated = !qMap[choiceIdx];
+            qMap[choiceIdx] = nextEliminated;
+            if (nextEliminated && userAnswers[qIndex] === choiceValue) {
+                setUserAnswers(ansPrev => {
+                    const nextAns = [...ansPrev];
+                    nextAns[qIndex] = null;
+                    return nextAns;
+                });
+            }
+            return { ...prev, [qIndex]: qMap };
+        });
+    };
+
+    const handleStabiloButtonClick = (tool: HighlightColor | 'erase') => {
+        const appliedToQ = questionSelectionRef.current?.(tool) ?? false;
+        const appliedToRef = referenceSelectionRef.current?.(tool) ?? false;
+        if (appliedToQ || appliedToRef) {
+            setActiveHighlightTool(tool);
+            return;
+        }
+        setActiveHighlightTool(prev => (prev === tool ? null : tool));
     };
     
     // Desmos state
@@ -263,6 +300,8 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                 return Array(questions.length).fill(null);
             });
             setTimeSpent(Array(questions.length).fill(0));
+            setEliminatedChoices({});
+            setQuestionHighlights({});
             if (mode === 'freestyle') {
                 setTotalTime(time);
                 setQuestionTimers([]);
@@ -494,7 +533,18 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                         <div className="w-full">
                             {activeReference.type === 'text' && (
                                 <div className="prose dark:prose-invert max-w-none text-slate-800 dark:text-slate-200 font-serif leading-relaxed text-sm sm:text-base">
-                                    <MathJaxComponent content={activeReference.content} />
+                                    <MathJaxComponent
+                                        content={activeReference.content}
+                                        highlights={questionHighlights[`ref_${activeReference.idFrom}_${activeReference.idTo}`] || EMPTY_HIGHLIGHTS}
+                                        activeHighlightTool={activeHighlightTool}
+                                        onHighlightsChange={(next) =>
+                                            setQuestionHighlights((prev) => ({
+                                                ...prev,
+                                                [`ref_${activeReference.idFrom}_${activeReference.idTo}`]: next,
+                                            }))
+                                        }
+                                        applySelectionRef={referenceSelectionRef}
+                                    />
                                 </div>
                             )}
                             {activeReference.type === 'table' && (
@@ -675,27 +725,73 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                 {/* LEFT PANEL: STIMULUS & QUESTION TEXT */}
                 <div className="flex-1 h-full overflow-y-auto p-5 sm:p-6 lg:border-r border-slate-200 dark:border-slate-700 flex flex-col gap-5 bg-white dark:bg-slate-800">
                     
-                    {/* LEFT PANEL TOP BAR: QUESTION NUMBER & RAGU-RAGU BUTTON */}
-                    <div className="flex justify-between items-center pb-3 border-b border-slate-150 dark:border-slate-700 shrink-0">
+                    {/* LEFT PANEL TOP BAR: QUESTION NUMBER, STABILO & RAGU-RAGU BUTTON */}
+                    <div className="flex flex-wrap justify-between items-center gap-2 pb-3 border-b border-slate-150 dark:border-slate-700 shrink-0">
                         <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 tracking-tight">
                             {t.questionNumber(currentQuestionIndex + 1)}
                         </h2>
-                        <button 
-                            type="button"
-                            onClick={() => handleToggleDoubt(currentQuestionIndex)}
-                            className={`flex items-center gap-1.5 cursor-pointer select-none px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-sm border ${
-                                doubtAnswers[currentQuestionIndex]
-                                    ? 'bg-amber-400 border-amber-500 text-slate-900 shadow-amber-200/50 dark:shadow-none'
-                                    : 'bg-amber-50 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700/60 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/40'
-                            }`}
-                        >
-                            {doubtAnswers[currentQuestionIndex] ? (
-                                <CheckSquare className="w-4 h-4 text-slate-900 shrink-0" />
-                            ) : (
-                                <Square className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                            )}
-                            <span>{t.doubtFlag}</span>
-                        </button>
+                        <div className="flex items-center gap-2">
+                            <div
+                                className="flex items-center gap-1 px-2 py-1 rounded-xl bg-slate-100 dark:bg-slate-700/70 border border-slate-200 dark:border-slate-600"
+                                title={language === 'en' ? 'Highlighter' : 'Stabilo'}
+                            >
+                                <Highlighter className="w-3.5 h-3.5 text-slate-500 dark:text-slate-300 mr-0.5 shrink-0" />
+                                {([
+                                    { color: 'yellow' as const, bg: 'bg-yellow-200', border: 'border-yellow-400', label: language === 'en' ? 'Light yellow' : 'Kuning muda' },
+                                    { color: 'green' as const, bg: 'bg-green-200', border: 'border-green-400', label: language === 'en' ? 'Light green' : 'Hijau muda' },
+                                    { color: 'blue' as const, bg: 'bg-sky-200', border: 'border-sky-400', label: language === 'en' ? 'Light blue' : 'Biru muda' },
+                                ]).map((swatch) => {
+                                    const isActive = activeHighlightTool === swatch.color;
+                                    return (
+                                        <button
+                                            key={swatch.color}
+                                            type="button"
+                                            onMouseDown={(e) => e.preventDefault()}
+                                            onClick={() => handleStabiloButtonClick(swatch.color)}
+                                            aria-label={swatch.label}
+                                            aria-pressed={isActive}
+                                            title={swatch.label}
+                                            className={`w-5 h-5 rounded-full border-2 transition-transform cursor-pointer ${swatch.bg} ${swatch.border} ${
+                                                isActive
+                                                    ? 'ring-2 ring-slate-900 dark:ring-white scale-110'
+                                                    : 'hover:scale-105 opacity-90 hover:opacity-100'
+                                            }`}
+                                        />
+                                    );
+                                })}
+                                <button
+                                    type="button"
+                                    onMouseDown={(e) => e.preventDefault()}
+                                    onClick={() => handleStabiloButtonClick('erase')}
+                                    aria-label={language === 'en' ? 'Erase highlight' : 'Hapus stabilo'}
+                                    aria-pressed={activeHighlightTool === 'erase'}
+                                    title={language === 'en' ? 'Erase highlight' : 'Hapus stabilo'}
+                                    className={`p-1 rounded-lg transition-colors cursor-pointer ${
+                                        activeHighlightTool === 'erase'
+                                            ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/60 dark:text-rose-300'
+                                            : 'text-slate-500 hover:text-slate-800 dark:text-slate-300 dark:hover:text-white'
+                                    }`}
+                                >
+                                    <Eraser className="w-3.5 h-3.5" />
+                                </button>
+                            </div>
+                            <button 
+                                type="button"
+                                onClick={() => handleToggleDoubt(currentQuestionIndex)}
+                                className={`flex items-center gap-1.5 cursor-pointer select-none px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-sm border ${
+                                    doubtAnswers[currentQuestionIndex]
+                                        ? 'bg-amber-400 border-amber-500 text-slate-900 shadow-amber-200/50 dark:shadow-none'
+                                        : 'bg-amber-50 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700/60 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/40'
+                                }`}
+                            >
+                                {doubtAnswers[currentQuestionIndex] ? (
+                                    <CheckSquare className="w-4 h-4 text-slate-900 shrink-0" />
+                                ) : (
+                                    <Square className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                                )}
+                                <span>{t.doubtFlag}</span>
+                            </button>
+                        </div>
                     </div>
 
                     {/* GAMBAR 1 STIMULUS AREA (IF EXISTS) */}
@@ -703,7 +799,18 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
 
                     {/* QUESTION TEXT */}
                     <div className={`text-base sm:text-lg leading-relaxed text-slate-900 dark:text-slate-100 font-serif min-w-0 ${isCurrentQuestionArabic ? 'text-right dir-rtl arabic-text' : 'text-left'}`}>
-                        <MathJaxComponent content={currentQuestion.question} />
+                        <MathJaxComponent
+                            content={currentQuestion.question}
+                            highlights={questionHighlights[`q_${currentQuestionIndex}`] || EMPTY_HIGHLIGHTS}
+                            activeHighlightTool={activeHighlightTool}
+                            onHighlightsChange={(next) =>
+                                setQuestionHighlights((prev) => ({
+                                    ...prev,
+                                    [`q_${currentQuestionIndex}`]: next,
+                                }))
+                            }
+                            applySelectionRef={questionSelectionRef}
+                        />
                     </div>
                 </div>
 
@@ -716,42 +823,79 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                             <div className="flex flex-col gap-3">
                                 {currentQuestion.choices?.map((choice, i) => {
                                     const optionLetter = String.fromCharCode(65 + i); // A, B, C, D, E
-                                    const isSelected = userAnswers[currentQuestionIndex] === choice;
+                                    const isEliminated = !!eliminatedChoices[currentQuestionIndex]?.[i];
+                                    const isSelected = userAnswers[currentQuestionIndex] === choice && !isEliminated;
                                     const displayChoice = choice
                                         .replace(/^\s*(?:\*\*|__)?(?:\\textbf\{)?(?:\([A-Ea-e]\)|[A-Ea-e][\.\)])(?:\})?(?:\*\*|__)?(?:\s+|(?=\$|\())/, '')
                                         .trim();
 
                                     return (
-                                        <label 
-                                            key={i} 
-                                            className={`group relative flex items-center p-3.5 sm:p-4 rounded-xl border-2 cursor-pointer transition-all duration-200 ${
-                                                isSelected 
-                                                    ? 'bg-blue-50 border-blue-600 dark:bg-blue-950/40 dark:border-blue-500 shadow-sm' 
-                                                    : 'bg-white border-slate-200 dark:bg-slate-800 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
-                                            }`}
-                                        >
-                                            <div className="flex items-center mr-3.5 shrink-0">
-                                                <div className={`w-7 h-7 rounded-full border-2 flex items-center justify-center font-bold text-xs sm:text-sm transition-colors ${
-                                                    isSelected 
-                                                        ? 'border-blue-600 bg-blue-600 text-white dark:border-blue-500 dark:bg-blue-500' 
-                                                        : 'border-slate-300 bg-transparent text-slate-600 dark:text-slate-300 group-hover:border-blue-500'
-                                                }`}>
-                                                    {optionLetter}
+                                        <div key={i} className="flex items-stretch gap-2">
+                                            <label
+                                                onClick={(e) => {
+                                                    if (isEliminated || isTimedOut) {
+                                                        e.preventDefault();
+                                                    }
+                                                }}
+                                                aria-disabled={isEliminated || isTimedOut}
+                                                className={`group relative flex-1 min-w-0 flex items-center p-3.5 sm:p-4 rounded-xl border-2 transition-all duration-200 ${
+                                                    isEliminated
+                                                        ? 'bg-slate-100/80 border-slate-200 dark:bg-slate-800/40 dark:border-slate-700/60 opacity-45 cursor-not-allowed select-none'
+                                                        : isSelected 
+                                                            ? 'bg-blue-50 border-blue-600 dark:bg-blue-950/40 dark:border-blue-500 shadow-sm cursor-pointer' 
+                                                            : 'bg-white border-slate-200 dark:bg-slate-800 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 cursor-pointer'
+                                                }`}
+                                            >
+                                                <div className="flex items-center mr-3.5 shrink-0">
+                                                    <div className={`w-7 h-7 rounded-full border-2 flex items-center justify-center font-bold text-xs sm:text-sm transition-colors ${
+                                                        isEliminated
+                                                            ? 'border-slate-300 bg-slate-200 text-slate-400 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-500 line-through'
+                                                            : isSelected 
+                                                                ? 'border-blue-600 bg-blue-600 text-white dark:border-blue-500 dark:bg-blue-500' 
+                                                                : 'border-slate-300 bg-transparent text-slate-600 dark:text-slate-300 group-hover:border-blue-500'
+                                                    }`}>
+                                                        {optionLetter}
+                                                    </div>
+                                                    <input 
+                                                        type="radio" 
+                                                        name={`q-${currentQuestionIndex}`} 
+                                                        value={choice} 
+                                                        checked={isSelected} 
+                                                        onChange={(e) => {
+                                                            if (!isEliminated) handleAnswerChange(e.target.value);
+                                                        }} 
+                                                        className="hidden" 
+                                                        disabled={isTimedOut || isEliminated} 
+                                                    />
                                                 </div>
-                                                <input 
-                                                    type="radio" 
-                                                    name={`q-${currentQuestionIndex}`} 
-                                                    value={choice} 
-                                                    checked={isSelected} 
-                                                    onChange={(e) => handleAnswerChange(e.target.value)} 
-                                                    className="hidden" 
-                                                    disabled={isTimedOut} 
-                                                />
-                                            </div>
-                                            <div className={`text-base text-slate-800 dark:text-slate-200 flex-1 min-w-0 ${isCurrentQuestionArabic ? 'text-right dir-rtl arabic-text' : 'text-left'}`}>
-                                                <MathJaxComponent content={displayChoice || choice} />
-                                            </div>
-                                        </label>
+                                                <div className={`text-base text-slate-800 dark:text-slate-200 flex-1 min-w-0 ${isEliminated ? 'line-through text-slate-400 dark:text-slate-500' : ''} ${isCurrentQuestionArabic ? 'text-right dir-rtl arabic-text' : 'text-left'}`}>
+                                                    <MathJaxComponent content={displayChoice || choice} />
+                                                </div>
+                                            </label>
+
+                                            <button
+                                                type="button"
+                                                onClick={() => handleToggleEliminateChoice(currentQuestionIndex, i, choice)}
+                                                title={
+                                                    isEliminated
+                                                        ? (language === 'en' ? 'Restore option' : 'Batalkan eliminasi')
+                                                        : (language === 'en' ? 'Eliminate option' : 'Eliminasi pilihan')
+                                                }
+                                                aria-label={
+                                                    isEliminated
+                                                        ? (language === 'en' ? `Restore option ${optionLetter}` : `Batalkan eliminasi pilihan ${optionLetter}`)
+                                                        : (language === 'en' ? `Eliminate option ${optionLetter}` : `Eliminasi pilihan ${optionLetter}`)
+                                                }
+                                                aria-pressed={isEliminated}
+                                                className={`shrink-0 px-2.5 sm:px-3 rounded-xl border-2 flex items-center justify-center transition-all cursor-pointer ${
+                                                    isEliminated
+                                                        ? 'bg-rose-50 border-rose-300 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/40 dark:border-rose-700 dark:text-rose-400 dark:hover:bg-rose-900/50'
+                                                        : 'bg-white border-slate-200 text-slate-400 hover:text-slate-700 hover:border-slate-300 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:border-slate-600'
+                                                }`}
+                                            >
+                                                <span className="block w-6 sm:w-7 h-0.5 rounded-full bg-current" />
+                                            </button>
+                                        </div>
                                     );
                                 })}
                             </div>

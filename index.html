@@ -194,6 +194,48 @@
         padding-bottom: 0.35rem;
         -webkit-overflow-scrolling: touch;
       }
+      /* Stabilo highlighter styles for plain text and compiled MathJax CHTML */
+      .cbt-highlightable mjx-container,
+      .cbt-highlightable mjx-container mjx-math,
+      .cbt-highlightable mjx-container mjx-math * {
+        -webkit-user-select: text !important;
+        user-select: text !important;
+      }
+      .cbt-highlightable mjx-assistive-mml {
+        -webkit-user-select: none !important;
+        user-select: none !important;
+      }
+      mark[data-cbt-hl] {
+        border-radius: 3px;
+        padding: 0.04em 0.08em;
+        color: #0f172a;
+        -webkit-box-decoration-break: clone;
+        box-decoration-break: clone;
+      }
+      mjx-container[data-cbt-hl] {
+        border-radius: 4px;
+        padding: 0.05em 0.18em;
+        color: #0f172a !important;
+        transition: background-color 120ms ease;
+      }
+      mark[data-cbt-hl="yellow"],
+      mjx-container[data-cbt-hl="yellow"] {
+        background-color: #fef08a !important;
+      }
+      mark[data-cbt-hl="green"],
+      mjx-container[data-cbt-hl="green"] {
+        background-color: #bbf7d0 !important;
+      }
+      mark[data-cbt-hl="blue"],
+      mjx-container[data-cbt-hl="blue"] {
+        background-color: #bae6fd !important;
+      }
+      .cbt-stabilo-active {
+        cursor: text;
+      }
+      .cbt-stabilo-erase {
+        cursor: crosshair;
+      }
       /* New 3D Pushable Button Styles */
       .pushable {
         position: relative;
