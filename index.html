@@ -1,13 +1,19 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>BelajarSoal</title>
+    <title>Belajar Soal</title>
+    <meta name="description" content="Platform latihan soal CBT interaktif dengan input JSON, Area Buku, Arsip BelajarSoal, dan koreksi esai." />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Lora:wght@400;700&family=Noto+Naskh+Arabic:wght@400;700&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Inter:wght@400;500;600;700;800&family=Lora:wght@400;700&family=Noto+Naskh+Arabic:wght@400;700&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: 'class'
+      };
+    </script>
     <script src="https://www.desmos.com/api/v1.9/calculator.js?apiKey=77564fe1702843fe98c35ad4b4bdaf78"></script>
     <style>
       @font-face {
@@ -17,57 +23,146 @@
         unicode-range: U+0600-060A, U+060C-061C, U+061E-061F, U+0621-063A, U+0640-0657, U+065D-065F, U+0660-066D, U+0670, U+0674-0678, U+0686, U+06A0, U+06A4, U+06AE, U+06BE, U+06C1-06C3, U+06D2-06ED, U+06F0-06F9, U+08D6, U+08D9, U+08F1, U+FB6B-FB6D;
       }
       body {
-        font-family: 'Lora', serif;
-        color: #000000;
-        overscroll-behavior-y: none; /* Prevent pull-to-refresh logic on mobile */
+        font-family: 'Inter', system-ui, -apple-system, sans-serif;
+        background-color: #EBEBD8;
+        color: #455230;
+        overscroll-behavior-y: none;
       }
       .dark body {
-        background-color: #0f172a; /* slate-900 */
-        color: #e2e8f0; /* slate-200 */
+        background-color: #092328;
+        color: #EAF5EC;
       }
-      /* Added for scroll lock */
       body.overflow-hidden {
         overflow: hidden;
       }
       .font-sans {
-        font-family: 'Inter', sans-serif;
+        font-family: 'Inter', system-ui, -apple-system, sans-serif;
       }
-       #splash-screen {
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100vw;
-        height: 100vh;
-        background-color: #f8fafc; /* slate-50 */
-        z-index: 9999;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        transition: opacity 0.5s ease-out, visibility 0.5s ease-out;
+      .font-great-vibes {
+        font-family: 'Great Vibes', cursive !important;
       }
-      .dark #splash-screen {
-        background-color: #0f172a; /* slate-900 */
+      .font-times {
+        font-family: 'Times New Roman', Times, serif;
       }
-      #splash-screen.hidden {
+      /* Slim sidebar icon-only rail with smooth Material You swipe-right reveal */
+      .sidebar-rail-btn {
+        position: relative;
+        transition: background-color 220ms cubic-bezier(0.2, 0, 0, 1),
+                    color 220ms cubic-bezier(0.2, 0, 0, 1),
+                    transform 220ms cubic-bezier(0.2, 0, 0, 1),
+                    box-shadow 220ms cubic-bezier(0.2, 0, 0, 1);
+      }
+      .sidebar-rail-btn .sidebar-swipe-label {
         opacity: 0;
-        visibility: hidden;
+        max-width: 0;
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+        overflow: hidden;
+        transform: translateX(-12px) scaleX(0.92);
+        transform-origin: left center;
+        pointer-events: none;
+        transition: opacity 200ms cubic-bezier(0.2, 0, 0, 1),
+                    transform 260ms cubic-bezier(0.2, 0, 0, 1),
+                    max-width 280ms cubic-bezier(0.2, 0, 0, 1),
+                    padding 260ms cubic-bezier(0.2, 0, 0, 1);
       }
-      #splash-screen img {
-        width: 150px;
-        height: 150px;
-        animation: fade-in 1s ease-out;
+      .sidebar-rail-btn:hover .sidebar-swipe-label,
+      .sidebar-rail-btn:focus-visible .sidebar-swipe-label {
+        opacity: 1;
+        max-width: 240px;
+        padding-left: 1rem !important;
+        padding-right: 1.35rem !important;
+        transform: translateX(0) scaleX(1);
+        pointer-events: auto;
       }
-      #splash-screen h1 {
-        font-family: 'Lora', serif;
+      /* Compiled Markdown Typography in Area Buku */
+      .md-compiled {
+        font-family: 'Times New Roman', Times, serif;
+        color: #455230;
+        line-height: 1.78;
+        font-size: 1.0625rem;
+      }
+      .dark .md-compiled {
+        color: #EAF5EC;
+      }
+      .md-compiled h1, .md-compiled h2, .md-compiled h3, .md-compiled h4 {
         font-weight: 700;
-        font-size: 2.5rem;
-        margin-top: 1rem;
-        color: #000000;
-        animation: fade-in 1.2s ease-out;
+        color: #455230;
+        margin-top: 1.5rem;
+        margin-bottom: 0.75rem;
+        line-height: 1.3;
       }
-      .dark #splash-screen h1 {
-        color: #ffffff;
+      .dark .md-compiled h1, .dark .md-compiled h2, .dark .md-compiled h3, .dark .md-compiled h4 {
+        color: #8BBB92;
+      }
+      .md-compiled h1 { font-size: 1.85rem; border-bottom: 1px solid rgba(155, 166, 133, 0.55); padding-bottom: 0.4rem; }
+      .dark .md-compiled h1 { border-bottom-color: rgba(42, 131, 95, 0.5); }
+      .md-compiled h2 { font-size: 1.45rem; }
+      .md-compiled h3 { font-size: 1.2rem; }
+      .md-compiled p { margin-bottom: 0.95rem; }
+      .md-compiled ul, .md-compiled ol { padding-left: 1.5rem; margin-bottom: 0.95rem; }
+      .md-compiled ul { list-style-type: disc; }
+      .md-compiled ol { list-style-type: decimal; }
+      .md-compiled li { margin-bottom: 0.35rem; }
+      .md-compiled blockquote {
+        background: rgba(155, 166, 133, 0.16);
+        padding: 0.9rem 1.2rem;
+        border-radius: 1.25rem;
+        margin: 1rem 0;
+        font-style: italic;
+      }
+      .dark .md-compiled blockquote {
+        background: rgba(18, 84, 79, 0.55);
+      }
+      .md-compiled pre {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        background: #E1E3CB;
+        color: #455230;
+        padding: 1rem;
+        border-radius: 1rem;
+        overflow-x: auto;
+        margin: 1rem 0;
+        font-size: 0.875rem;
+      }
+      .dark .md-compiled pre {
+        background: #092328;
+        color: #8BBB92;
+      }
+      .md-compiled code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        background: rgba(155, 166, 133, 0.28);
+        padding: 0.15em 0.4em;
+        border-radius: 0.4rem;
+        font-size: 0.9em;
+      }
+      .dark .md-compiled code {
+        background: rgba(42, 131, 95, 0.3);
+      }
+      .md-compiled pre code {
+        background: transparent;
+        padding: 0;
+      }
+      .md-compiled table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 1rem 0;
+        border-radius: 0.75rem;
+        overflow: hidden;
+      }
+      .md-compiled th, .md-compiled td {
+        border: 1px solid rgba(155, 166, 133, 0.65);
+        padding: 0.55rem 0.85rem;
+        text-align: left;
+      }
+      .dark .md-compiled th, .dark .md-compiled td {
+        border-color: rgba(42, 131, 95, 0.5);
+      }
+      .md-compiled th {
+        background: #E1E3CB;
+        font-weight: 700;
+      }
+      .dark .md-compiled th {
+        background: #092328;
       }
       .pro-svg {
         width: 100%;
@@ -78,7 +173,65 @@
         to { opacity: 1; }
       }
       .animate-fade-in {
-        animation: fade-in 0.5s ease-out forwards;
+        animation: fade-in 0.24s cubic-bezier(0.05, 0.7, 0.1, 1) forwards;
+      }
+      @keyframes m3-stage-enter {
+        from {
+          opacity: 0;
+          transform: translate3d(0, 14px, 0) scale(0.988);
+        }
+        to {
+          opacity: 1;
+          transform: translate3d(0, 0, 0) scale(1);
+        }
+      }
+      .view-stage-enter {
+        animation: m3-stage-enter 380ms cubic-bezier(0.05, 0.7, 0.1, 1) both;
+      }
+      .view-stage-exit {
+        opacity: 0;
+        transform: translate3d(0, -8px, 0) scale(0.992);
+        transition: opacity 170ms cubic-bezier(0.3, 0, 0.8, 0.15),
+                    transform 170ms cubic-bezier(0.3, 0, 0.8, 0.15);
+        pointer-events: none;
+      }
+      @keyframes m3-panel-enter {
+        from {
+          opacity: 0;
+          transform: translate3d(0, 10px, 0);
+        }
+        to {
+          opacity: 1;
+          transform: translate3d(0, 0, 0);
+        }
+      }
+      .dashboard-panel-enter {
+        animation: m3-panel-enter 280ms cubic-bezier(0.05, 0.7, 0.1, 1) both;
+      }
+      @keyframes m3-question-enter {
+        from {
+          opacity: 0;
+          transform: translate3d(8px, 0, 0);
+        }
+        to {
+          opacity: 1;
+          transform: translate3d(0, 0, 0);
+        }
+      }
+      .question-stage-enter {
+        animation: m3-question-enter 220ms cubic-bezier(0.05, 0.7, 0.1, 1) both;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .view-stage-enter,
+        .dashboard-panel-enter,
+        .question-stage-enter,
+        .animate-fade-in {
+          animation: fade-in 120ms ease both !important;
+        }
+        .view-stage-exit {
+          transform: none !important;
+          transition: opacity 100ms ease !important;
+        }
       }
       .diagram-container svg {
         width: 100%;
@@ -118,37 +271,36 @@
         justify-content: center;
       }
       .no-copy {
-        -webkit-user-select: none; /* Safari */
-        -moz-user-select: none; /* Firefox */
-        -ms-user-select: none; /* IE10+/Edge */
-        user-select: none; /* Standard */
+        -webkit-user-select: none;
+        -moz-user-select: none;
+        -ms-user-select: none;
+        user-select: none;
       }
       .arabic-text {
         direction: rtl;
         text-align: right;
         font-family: 'LPMQ Isep Misbah', 'Amiri', 'Noto Naskh Arabic', serif;
-        font-size: 1.6rem; /* Enhanced size: 25.6px */
-        line-height: 2.6rem; /* Enhanced spacing */
+        font-size: 1.6rem;
+        line-height: 2.6rem;
       }
-      .arabic-text.flex { /* Targets the choice labels */
+      .arabic-text.flex {
         flex-direction: row-reverse;
       }
-      .arabic-text .ml-3 { /* Reverses margin for RTL */
+      .arabic-text .ml-3 {
         margin-left: 0;
         margin-right: 0.75rem;
       }
       .explanation-content ol {
-        padding-left: 1.5rem; /* Add indentation for the list */
+        padding-left: 1.5rem;
         margin-top: 0.5rem;
       }
       .explanation-content li {
-        margin-bottom: 0.75rem; /* Add space between list items */
+        margin-bottom: 0.75rem;
         padding-left: 0.5rem;
       }
       .explanation-content li p {
-        display: inline; /* Keep paragraph text inline */
+        display: inline;
       }
-      /* MathJax Global Layout: Crisp baseline alignment, no stray vertical scrollbars, smooth horizontal scroll only on overflowing formulas */
       mjx-container {
         display: inline-block !important;
         margin: 0 0.08em !important;
@@ -182,7 +334,7 @@
       }
       mjx-container[display="true"]::-webkit-scrollbar-thumb,
       mjx-container.mjx-scrollable-inline::-webkit-scrollbar-thumb {
-        background-color: rgba(148, 163, 184, 0.55);
+        background-color: rgba(155, 166, 133, 0.55);
         border-radius: 9999px;
       }
       .explanation-content .mjx-container {
@@ -206,16 +358,16 @@
         user-select: none !important;
       }
       mark[data-cbt-hl] {
-        border-radius: 3px;
+        border-radius: 4px;
         padding: 0.04em 0.08em;
-        color: #0f172a;
+        color: #092328;
         -webkit-box-decoration-break: clone;
         box-decoration-break: clone;
       }
       mjx-container[data-cbt-hl] {
-        border-radius: 4px;
+        border-radius: 5px;
         padding: 0.05em 0.18em;
-        color: #0f172a !important;
+        color: #092328 !important;
         transition: background-color 120ms ease;
       }
       mark[data-cbt-hl="yellow"],
@@ -236,91 +388,14 @@
       .cbt-stabilo-erase {
         cursor: crosshair;
       }
-      /* New 3D Pushable Button Styles */
-      .pushable {
-        position: relative;
-        border: none;
-        background: transparent;
-        padding: 0;
-        cursor: pointer;
-        outline-offset: 4px;
-        transition: filter 250ms;
-        -webkit-tap-highlight-color: rgba(0,0,0,0);
-      }
-      .shadow {
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        border-radius: 12px;
-        background: hsl(0deg 0% 0% / 0.25);
-        will-change: transform;
-        transform: translateY(2px);
-        transition: transform 600ms cubic-bezier(0.3, 0.7, 0.4, 1);
-      }
-      .edge {
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        border-radius: 12px;
-        background: linear-gradient( to left, hsl(210, 10%, 30%) 0%, hsl(210, 10%, 50%) 8%, hsl(210, 10%, 50%) 92%, hsl(210, 10%, 30%) 100% );
-      }
-      .front {
-        display: block;
-        position: relative;
-        padding: 12px 42px;
-        border-radius: 12px;
-        font-size: 1.25rem;
-        color: #1f2937; /* Gray 800 */
-        background: hsl(210, 16%, 75%);
-        will-change: transform;
-        transform: translateY(-4px);
-        transition: transform 600ms cubic-bezier(0.3, 0.7, 0.4, 1);
-        font-weight: bold;
-        font-family: 'Inter', sans-serif;
-      }
-      .dark .edge {
-        background: linear-gradient( to left, hsl(220, 10%, 15%) 0%, hsl(220, 10%, 25%) 8%, hsl(220, 10%, 25%) 92%, hsl(220, 10%, 15%) 100% );
-      }
-      .dark .front {
-        color: #e2e8f0; /* slate-200 */
-        background: hsl(220, 10%, 35%);
-      }
-      .pushable:hover {
-        filter: brightness(110%);
-      }
-      .pushable:hover .front {
-        transform: translateY(-6px);
-        transition: transform 250ms cubic-bezier(0.3, 0.7, 0.4, 1.5);
-      }
-      .pushable:active .front {
-        transform: translateY(-2px);
-        transition: transform 34ms;
-      }
-      .pushable:hover .shadow {
-        transform: translateY(4px);
-        transition: transform 250ms cubic-bezier(0.3, 0.7, 0.4, 1.5);
-      }
-      .pushable:active .shadow {
-        transform: translateY(1px);
-        transition: transform 34ms;
-      }
-      .pushable:focus:not(:focus-visible) {
-        outline: none;
-      }
     </style>
 <script>
-    // On page load or when changing themes, best to add inline in `head` to avoid FOUC
     if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-        document.documentElement.classList.add('dark')
+        document.documentElement.classList.add('dark');
     } else {
-        document.documentElement.classList.remove('dark')
+        document.documentElement.classList.remove('dark');
     }
 </script>
-<!-- 1. Konfigurasi MathJax (CDN) -->
 <script>
   window.MathJax = {
     tex: {
@@ -398,7 +473,6 @@
         }
       }
     },
-    // Prevent MathJax from running automatically. We will control it manually from React.
     startup: {
       ready: () => {
         window.MathJax.startup.defaultReady();
@@ -406,9 +480,7 @@
     }
   };
 </script>
-<!-- 2. Muat skrip utama MathJax Full dengan renderer default CHTML (mendukung seluruh paket TeX: ams, mhchem, physics, cancel, cases, mathtools, empheq, color, dll.) -->
 <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js"></script>
-<!-- 3. Muat PDF.js dari CDN untuk pemrosesan silabus/PDF -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
 <script>
   if (window.pdfjsLib) {
@@ -417,11 +489,7 @@
 </script>
 </head>
 <body>
-    <div id="splash-screen">
-      <img src="assets/OtakPNG.png" alt="Otak Logo">
-      <h1 class="font-serif">BelajarSoal</h1>
-    </div>
-    <div id="root" style="opacity: 0; transition: opacity 0.5s ease-in;"></div>
+    <div id="root"></div>
     <script type="module" src="/src/index.tsx"></script>
 </body>
 </html>

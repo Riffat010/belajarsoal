@@ -1,31 +1,24 @@
-
-export interface Quote {
-    text: string;
-    author: string;
-    sources?: { uri: string; title: string; }[];
-}
-
 export interface Question {
     id: number;
-    category?: string; 
+    category?: string;
     type: 'essay' | 'multiple-choice';
-    diagram: string | null; // Base64 Image string or compiled SVG
-    tikzCode?: string | null; // Kode TikZ murni (misal \begin{tikzpicture}...\end{tikzpicture}) untuk Matematika/Fisika
-    graphicMode?: 'svg' | 'tikz' | null; // Mode grafis yang dipakai
-    imagePrompt?: string; // Prompt internal untuk generate gambar
+    diagram: string | null;
+    tikzCode?: string | null;
+    graphicMode?: 'svg' | 'tikz' | null;
+    imagePrompt?: string;
     question: string;
     choices?: string[];
     correctAnswer?: string;
     explanation?: string;
     cognitiveLevel?: string;
     indicator?: string;
-    requiresDrawing?: boolean; // Flag baru untuk kontrol Canvas
-    latexTable?: string | null; // LaTeX table (e.g., $$ \begin{array}... $$)
-    referenceIdFrom?: number | null; // Rentang soal rujukan mulai dari
-    referenceIdTo?: number | null; // Rentang soal rujukan sampai dengan
-    referenceType?: 'text' | 'table' | 'diagram' | 'image' | null; // Jenis objek rujukan
-    referenceContent?: string | null; // Konten rujukan (teks cerita, latex-table, SVG dll)
-    referenceTitle?: string | null; // Judul rujukan (misal "Wacana A")
+    requiresDrawing?: boolean;
+    latexTable?: string | null;
+    referenceIdFrom?: number | null;
+    referenceIdTo?: number | null;
+    referenceType?: 'text' | 'table' | 'diagram' | 'image' | null;
+    referenceContent?: string | null;
+    referenceTitle?: string | null;
 }
 
 export interface UserData {
@@ -34,49 +27,49 @@ export interface UserData {
     photo?: string;
 }
 
-export interface AutoSaveDraft {
+export interface BookDocument {
     id: string;
-    title: string;
-    sourceType: 'file' | 'prompt';
-    keterangan: string;
-    sourceText: string;
-    materialText: string;
-    detectedSubject: string;
-    detectedDate: string;
-    detectedDuration: string;
-    detectedCount: number;
-    pgCount: number;
-    essayCount: number;
-    totalBatches: number;
-    completedBatchIndices: number[];
-    rawQuestions: any[];
-    previousIndicators: string[];
+    name: string;
+    type: 'pdf' | 'md';
+    size: number;
+    mimeType: string;
+    data?: ArrayBuffer;
+    textContent?: string;
+    uploadedAt: number;
+}
+
+export interface QuestionResult {
+    score: number;
+    isCorrect: boolean;
+    feedback: string;
+    mistakeAnalysis: string;
+    status: 'loading' | 'done' | 'error';
+}
+
+export interface ExamArchiveItem {
+    id: string;
+    subject: string;
+    finalScore: number;
+    questions: Question[];
+    answers: (string | null)[];
+    timers: number[];
+    gradingResults: Record<number, QuestionResult>;
     userData: UserData;
-    engine: 'nvidia' | 'gemini';
-    exportFormat?: 'pdf';
+    durationMinutes: number;
     useDesmos?: boolean;
-    customTime?: number;
-    language: 'id' | 'en';
-    updatedAt: number;
+    colorIndex: number;
+    completedAt: number;
 }
 
 export interface StartData {
     userData: UserData;
-    mode: 'ielts' | 'freestyle';
-    syllabusFile?: File;
-    materialFile?: File; // File dukungan materi rujukan .pdf/.md
-    materialFiles?: File[]; // File-file dukungan materi rujukan .pdf/.md (maks 9)
-    prompt?: string;
-    customTime?: number; // in minutes
-    keterangan?: string;
-    existingQuestions?: Question[]; 
-    exportFormat?: 'pdf';
-    engine?: 'nvidia' | 'gemini';
+    mode: 'freestyle';
+    customTime?: number;
     useDesmos?: boolean;
     language?: 'id' | 'en';
     detectedSubjectName?: string;
-    resumeDraft?: AutoSaveDraft;
     importedQuestions?: Question[];
+    archiveId?: string;
 }
 
 export interface Criteria {
@@ -94,7 +87,7 @@ export interface AIScore {
     isCorrect?: boolean;
 }
 
-export type View = 'start' | 'loadingQuestions' | 'cbt' | 'scoring' | 'results';
+export type View = 'start' | 'cbt' | 'results';
 
 export enum NavStatus {
     Current,

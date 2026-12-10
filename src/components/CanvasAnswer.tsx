@@ -125,7 +125,7 @@ const CanvasAnswer: React.FC<CanvasAnswerProps> = ({ onChange, initialData, acti
     };
 
     return (
-        <div className="relative w-full border border-gray-300 dark:border-slate-600 rounded-xl overflow-hidden shadow-inner bg-white">
+        <div className="relative w-full rounded-[26px] overflow-hidden shadow-[0_2px_14px_rgba(69,82,48,0.06)] bg-white">
             {/* Container dengan Scroll */}
             <div 
                 ref={containerRef} 

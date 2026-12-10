@@ -62,16 +62,16 @@ export const LanguageToggle: React.FC<{ className?: string }> = ({ className = '
         <button
             type="button"
             onClick={toggleLanguage}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-800/95 shadow-sm hover:shadow hover:border-blue-400 dark:hover:border-blue-500 transition-all font-semibold text-xs tracking-wider select-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/30 ${className}`}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#F4F4E6] dark:bg-[#12544F] shadow-[0_1px_6px_rgba(69,82,48,0.06)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.2)] hover:bg-[#E5E7D3] dark:hover:bg-[#17645E] transition-colors font-semibold text-xs tracking-wider select-none cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#637545]/40 dark:focus-visible:ring-[#8BBB92]/40 ${className}`}
             title={language === 'id' ? 'Switch to English' : 'Ganti ke Bahasa Indonesia'}
             aria-label="Toggle Language"
         >
-            <Globe className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-            <span className={language === 'id' ? 'font-black text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500'}>
+            <Globe className="w-3.5 h-3.5 text-[#637545] dark:text-[#8BBB92]" />
+            <span className={language === 'id' ? 'font-black text-[#455230] dark:text-[#EAF5EC]' : 'text-[#9BA685] dark:text-[#8BBB92]/50'}>
                 ID
             </span>
-            <span className="text-slate-300 dark:text-slate-600 font-normal">/</span>
-            <span className={language === 'en' ? 'font-black text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500'}>
+            <span className="text-[#9BA685] dark:text-[#2A835F] font-normal">/</span>
+            <span className={language === 'en' ? 'font-black text-[#455230] dark:text-[#EAF5EC]' : 'text-[#9BA685] dark:text-[#8BBB92]/50'}>
                 EN
             </span>
         </button>

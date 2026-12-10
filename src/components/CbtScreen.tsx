@@ -13,30 +13,30 @@ import CanvasAnswer from './CanvasAnswer';
 import LatexTableRenderer from './LatexTableRenderer';
 import { exportQuestionsToLatexZip, compileTikzToPngDataUrl, extractEmbeddedTikz, hasTikzEnvironment } from '../services/latexExportService';
 import { svgToPngBase64 } from '../services/geminiService';
-import { buildExamJsonString, copyTextToClipboard } from '../services/autoSaveService';
-import { 
-    Play, 
-    Pause, 
-    FileCode, 
-    LineChart, 
-    Pencil, 
-    Eraser, 
-    Hand, 
+import { buildExamJsonString, copyTextToClipboard } from '../utils/examJsonUtils';
+import {
+    Play,
+    Pause,
+    FileCode,
+    LineChart,
+    Pencil,
+    Eraser,
+    Hand,
     Highlighter,
-    Check, 
+    Check,
     Copy,
-    ArrowLeft, 
-    ArrowRight, 
-    CheckSquare, 
-    Square, 
-    Menu, 
-    X, 
+    ArrowLeft,
+    ArrowRight,
+    CheckSquare,
+    Square,
+    Menu,
+    X,
     ZoomIn,
     FileSpreadsheet,
     Clock,
     ImageIcon,
     Table,
-    Upload
+    Upload,
 } from 'lucide-react';
 import { useLanguage, LanguageToggle } from '../contexts/LanguageContext';
 
@@ -49,7 +49,7 @@ declare global {
 interface CbtScreenProps {
     questions: Question[];
     onFinish: (answers: (string | null)[], timers: number[]) => void;
-    mode: 'ielts' | 'freestyle';
+    mode: 'freestyle';
     time: number;
     userData: UserData | null;
     startData?: Partial<StartData> | null;
@@ -65,17 +65,13 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
     const [isLatexModalOpen, setIsLatexModalOpen] = useState(false);
     const [subjectInput, setSubjectInput] = useState('');
     const [isPaused, setIsPaused] = useState(false);
-    const [questionTimers, setQuestionTimers] = useState<number[]>([]);
     const [totalTime, setTotalTime] = useState<number>(0);
     const [timeSpent, setTimeSpent] = useState<number[]>([]);
-    
-    // Stable refs to prevent ticker interval reset on state updates
+
     const handleFinishRef = useRef<() => void>(() => {});
     const currentIndexRef = useRef<number>(0);
-
     currentIndexRef.current = currentQuestionIndex;
-    
-    // Canvas tool state: Pen, Eraser, dan Hand (untuk scroll)
+
     const [canvasTool, setCanvasTool] = useState<'pen' | 'eraser' | 'hand'>('pen');
     const answerImageInputRef = useRef<HTMLInputElement>(null);
     const [isDownloadingLatex, setIsDownloadingLatex] = useState(false);
@@ -90,19 +86,19 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
     const referenceSelectionRef = useRef<((tool: HighlightColor | 'erase') => boolean) | null>(null);
 
     const handleToggleDoubt = (index: number) => {
-        setDoubtAnswers(prev => ({
+        setDoubtAnswers((prev) => ({
             ...prev,
-            [index]: !prev[index]
+            [index]: !prev[index],
         }));
     };
 
     const handleToggleEliminateChoice = (qIndex: number, choiceIdx: number, choiceValue: string) => {
-        setEliminatedChoices(prev => {
+        setEliminatedChoices((prev) => {
             const qMap = { ...(prev[qIndex] || {}) };
             const nextEliminated = !qMap[choiceIdx];
             qMap[choiceIdx] = nextEliminated;
             if (nextEliminated && userAnswers[qIndex] === choiceValue) {
-                setUserAnswers(ansPrev => {
+                setUserAnswers((ansPrev) => {
                     const nextAns = [...ansPrev];
                     nextAns[qIndex] = null;
                     return nextAns;
@@ -119,10 +115,9 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
             setActiveHighlightTool(tool);
             return;
         }
-        setActiveHighlightTool(prev => (prev === tool ? null : tool));
+        setActiveHighlightTool((prev) => (prev === tool ? null : tool));
     };
-    
-    // Desmos state
+
     const [isDesmosOpen, setIsDesmosOpen] = useState(false);
     const desmosRef = useRef<HTMLDivElement>(null);
     const calculatorInst = useRef<any>(null);
@@ -150,10 +145,16 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
         setIsDownloadingLatex(true);
         try {
             const effectiveUserData: UserData = userData || { name: 'Siswa', level: 'SMA / SMK / MA' };
-            await exportQuestionsToLatexZip(questions, effectiveUserData, { ...startData, mode: startData?.mode || mode, language, userData: effectiveUserData }, `Soal_Ujian.pdf`, customSubjectName);
+            await exportQuestionsToLatexZip(
+                questions,
+                effectiveUserData,
+                { ...startData, mode: startData?.mode || mode, language, userData: effectiveUserData },
+                `Soal_Ujian.pdf`,
+                customSubjectName
+            );
         } catch (error: any) {
-            console.error("Gagal mengunduh berkas LaTeX:", error);
-            alert("Gagal mengekspor PDF: " + (error.message || error));
+            console.error('Gagal mengunduh berkas LaTeX:', error);
+            alert('Gagal mengekspor PDF: ' + (error.message || error));
         } finally {
             setIsDownloadingLatex(false);
         }
@@ -176,23 +177,25 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
         return questions[currentQuestionIndex];
     }, [questions, currentQuestionIndex]);
 
-    // --- AUTOMATIC TIKZ COMPILATION FOR CURRENT QUESTION & REFERENCE ---
     const activeReference = useMemo(() => {
         if (!questions || questions.length === 0) return null;
         const currentNo = currentQuestionIndex + 1;
-        const refQuestion = questions.find(q =>
-            q.referenceContent &&
-            q.referenceIdFrom !== undefined && q.referenceIdFrom !== null &&
-            q.referenceIdTo !== undefined && q.referenceIdTo !== null &&
-            currentNo >= q.referenceIdFrom &&
-            currentNo <= q.referenceIdTo
+        const refQuestion = questions.find(
+            (q) =>
+                q.referenceContent &&
+                q.referenceIdFrom !== undefined &&
+                q.referenceIdFrom !== null &&
+                q.referenceIdTo !== undefined &&
+                q.referenceIdTo !== null &&
+                currentNo >= q.referenceIdFrom &&
+                currentNo <= q.referenceIdTo
         );
         if (refQuestion) {
             return {
                 content: refQuestion.referenceContent,
                 type: refQuestion.referenceType || 'text',
                 idFrom: refQuestion.referenceIdFrom,
-                idTo: refQuestion.referenceIdTo
+                idTo: refQuestion.referenceIdTo,
             };
         }
         return null;
@@ -213,7 +216,11 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
     }, [currentQuestion]);
 
     const currentRefTikzCode = useMemo(() => {
-        if (activeReference?.content && (activeReference.type === 'diagram' || activeReference.type === 'image') && hasTikzEnvironment(activeReference.content)) {
+        if (
+            activeReference?.content &&
+            (activeReference.type === 'diagram' || activeReference.type === 'image') &&
+            hasTikzEnvironment(activeReference.content)
+        ) {
             return activeReference.content;
         }
         return null;
@@ -254,14 +261,14 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                 .then((png) => {
                     if (cancelled) return;
                     if (png) {
-                        setCompiledTikzMap(prev => (prev[code] === png ? prev : { ...prev, [code]: png }));
+                        setCompiledTikzMap((prev) => (prev[code] === png ? prev : { ...prev, [code]: png }));
                     } else {
-                        setFailedTikzMap(prev => (prev[code] ? prev : { ...prev, [code]: true }));
+                        setFailedTikzMap((prev) => (prev[code] ? prev : { ...prev, [code]: true }));
                     }
                 })
                 .catch(() => {
                     if (cancelled) return;
-                    setFailedTikzMap(prev => (prev[code] ? prev : { ...prev, [code]: true }));
+                    setFailedTikzMap((prev) => (prev[code] ? prev : { ...prev, [code]: true }));
                 });
         });
 
@@ -270,18 +277,12 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
         };
     }, [currentTikzCode, effectiveDiagram, currentRefTikzCode, compiledTikzMap, failedTikzMap]);
 
-    // --- ARABIC DETECTION ---
     const isCurrentQuestionArabic = useMemo(() => {
         if (!currentQuestion) return false;
-        const textToCheck = (currentQuestion.question || "") + (currentQuestion.choices?.join(" ") || "");
-        
+        const textToCheck = (currentQuestion.question || '') + (currentQuestion.choices?.join(' ') || '');
         const hasArabic = /[\u0600-\u06FF]/.test(textToCheck);
-        const hasLatin = /[a-zA-Z]{3,}/.test(currentQuestion.question || "");
-
-        if (hasArabic && hasLatin) {
-            return false;
-        }
-
+        const hasLatin = /[a-zA-Z]{3,}/.test(currentQuestion.question || '');
+        if (hasArabic && hasLatin) return false;
         return hasArabic;
     }, [currentQuestion]);
 
@@ -295,22 +296,16 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
 
     useEffect(() => {
         if (questions && questions.length > 0) {
-            setUserAnswers(prev => {
+            setUserAnswers((prev) => {
                 if (prev.length === questions.length) return prev;
                 return Array(questions.length).fill(null);
             });
             setTimeSpent(Array(questions.length).fill(0));
             setEliminatedChoices({});
             setQuestionHighlights({});
-            if (mode === 'freestyle') {
-                setTotalTime(time);
-                setQuestionTimers([]);
-            } else {
-                setQuestionTimers(Array(questions.length).fill(time));
-                setTotalTime(0);
-            }
+            setTotalTime(time);
         }
-    }, [questions, mode, time]);
+    }, [questions, time]);
 
     const formatTime = (seconds: number) => {
         const mins = Math.floor(seconds / 60);
@@ -322,36 +317,21 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
         if (isPaused) return;
         const timer = setInterval(() => {
             const activeIdx = currentIndexRef.current;
-            if (mode === 'ielts') {
-                setQuestionTimers(prev => {
-                    const next = [...prev];
-                    if (next[activeIdx] > 0) {
-                        next[activeIdx]--;
-                        setTimeSpent(tPrev => {
-                            const tNext = [...tPrev];
-                            tNext[activeIdx] = (tNext[activeIdx] || 0) + 1;
-                            return tNext;
-                        });
-                    }
-                    return next;
+            setTotalTime((prev) => {
+                if (prev <= 1) {
+                    setTimeout(() => handleFinishRef.current(), 200);
+                    return 0;
+                }
+                setTimeSpent((tPrev) => {
+                    const tNext = [...tPrev];
+                    tNext[activeIdx] = (tNext[activeIdx] || 0) + 1;
+                    return tNext;
                 });
-            } else {
-                setTotalTime(prev => {
-                    if (prev <= 1) {
-                        setTimeout(() => handleFinishRef.current(), 200);
-                        return 0;
-                    }
-                    setTimeSpent(tPrev => {
-                        const tNext = [...tPrev];
-                        tNext[activeIdx] = (tNext[activeIdx] || 0) + 1;
-                        return tNext;
-                    });
-                    return prev - 1;
-                });
-            }
+                return prev - 1;
+            });
         }, 1000);
         return () => clearInterval(timer);
-    }, [isPaused, mode]);
+    }, [isPaused]);
 
     const handleAnswerChange = (val: string) => {
         const newAnswers = [...userAnswers];
@@ -377,8 +357,6 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                 });
             };
 
-            // Normalize browser-decodable image formats to crisp JPEG (max 2000px) on white background,
-            // while preserving raw data URL fallback for formats like HEIC/HEIF decoded server-side by Gemini.
             const img = new Image();
             img.onload = () => {
                 try {
@@ -403,7 +381,6 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                 saveAnswer(rawDataUrl);
             };
             img.onerror = () => {
-                // Ensure data URL has an image/* MIME prefix for formats where browser leaves type empty
                 if (rawDataUrl.startsWith('data:image/')) {
                     saveAnswer(rawDataUrl);
                 } else {
@@ -427,12 +404,11 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
         };
         reader.readAsDataURL(file);
 
-        // Allow selecting the same file again
         event.target.value = '';
     };
 
     const isCanvasMode = useMemo(() => {
-        if (mode !== 'freestyle' || !currentQuestion || currentQuestion.type !== 'essay') return false;
+        if (!currentQuestion || currentQuestion.type !== 'essay') return false;
 
         if (typeof currentQuestion.requiresDrawing === 'boolean') {
             return currentQuestion.requiresDrawing;
@@ -440,25 +416,27 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
 
         const qText = currentQuestion.question.toLowerCase();
         const category = currentQuestion.category?.toLowerCase() || '';
-        const isExactScience = ['matematika', 'math', 'mtk', 'fisika', 'physics', 'kimia', 'chemistry'].some(s => category.includes(s));
+        const isExactScience = ['matematika', 'math', 'mtk', 'fisika', 'physics', 'kimia', 'chemistry'].some((s) =>
+            category.includes(s)
+        );
         if (isExactScience && !qText.includes('jelaskan') && !qText.includes('sebutkan')) return true;
-        
+
         return false;
-    }, [mode, currentQuestion]);
+    }, [currentQuestion]);
 
     if (!questions || questions.length === 0) {
         return (
-            <div className="flex flex-col items-center justify-center min-h-screen bg-slate-50 dark:bg-slate-900 font-sans">
-                <div className="w-16 h-16 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mb-4"></div>
-                <p className="text-gray-600 dark:text-gray-300 font-medium">Memuat soal, mohon tunggu...</p>
+            <div className="flex flex-col items-center justify-center min-h-screen bg-[#EBEBD8] dark:bg-[#092328] font-sans">
+                <div className="w-14 h-14 border-4 border-[#637545] dark:border-[#8BBB92] border-t-transparent rounded-full animate-spin mb-4" />
+                <p className="text-[#455230] dark:text-[#EAF5EC] font-medium">Memuat soal, mohon tunggu...</p>
             </div>
         );
     }
 
     if (!currentQuestion) return null;
 
-    const displayedTime = mode === 'ielts' ? formatTime(questionTimers[currentQuestionIndex] || 0) : formatTime(totalTime);
-    const isTimedOut = (mode === 'ielts' && (questionTimers[currentQuestionIndex] || 0) <= 0) || (mode === 'freestyle' && totalTime <= 0);
+    const displayedTime = formatTime(totalTime);
+    const isTimedOut = totalTime <= 0;
 
     const hasStimulus = !!(
         activeReference ||
@@ -469,29 +447,30 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
 
     const renderStimulusTitle = () => {
         if (activeReference) {
-            const rangeStr = activeReference.idFrom === activeReference.idTo 
-                ? `${activeReference.idFrom}` 
-                : `${activeReference.idFrom}-${activeReference.idTo}`;
+            const rangeStr =
+                activeReference.idFrom === activeReference.idTo
+                    ? `${activeReference.idFrom}`
+                    : `${activeReference.idFrom}-${activeReference.idTo}`;
 
             if (activeReference.type === 'table') {
                 return (
-                    <div className="flex items-center gap-2 text-slate-800 dark:text-slate-100 font-bold text-sm">
-                        <Table className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                    <div className="flex items-center gap-2 text-[#455230] dark:text-[#EAF5EC] font-bold text-sm">
+                        <Table className="w-4 h-4 text-[#637545] dark:text-[#8BBB92]" />
                         <span>Tabel untuk No. {rangeStr}</span>
                     </div>
                 );
             }
             if (activeReference.type === 'diagram' || activeReference.type === 'image') {
                 return (
-                    <div className="flex items-center gap-2 text-slate-800 dark:text-slate-100 font-bold text-sm">
-                        <ImageIcon className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                    <div className="flex items-center gap-2 text-[#455230] dark:text-[#EAF5EC] font-bold text-sm">
+                        <ImageIcon className="w-4 h-4 text-[#637545] dark:text-[#8BBB92]" />
                         <span>Gambar untuk No. {rangeStr}</span>
                     </div>
                 );
             }
             return (
-                <div className="flex items-center gap-2 text-slate-800 dark:text-slate-100 font-bold text-sm">
-                    <FileSpreadsheet className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <div className="flex items-center gap-2 text-[#455230] dark:text-[#EAF5EC] font-bold text-sm">
+                    <FileSpreadsheet className="w-4 h-4 text-[#637545] dark:text-[#8BBB92]" />
                     <span>Teks untuk No. {rangeStr}</span>
                 </div>
             );
@@ -499,8 +478,8 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
 
         if (currentQuestion.latexTable && currentQuestion.latexTable !== 'null') {
             return (
-                <div className="flex items-center gap-2 text-slate-800 dark:text-slate-100 font-bold text-sm">
-                    <Table className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <div className="flex items-center gap-2 text-[#455230] dark:text-[#EAF5EC] font-bold text-sm">
+                    <Table className="w-4 h-4 text-[#637545] dark:text-[#8BBB92]" />
                     <span>Tabel No. {currentQuestionIndex + 1}</span>
                 </div>
             );
@@ -508,8 +487,8 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
 
         if (effectiveDiagram || (currentTikzCode && !failedTikzMap[currentTikzCode])) {
             return (
-                <div className="flex items-center gap-2 text-slate-800 dark:text-slate-100 font-bold text-sm">
-                    <ImageIcon className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <div className="flex items-center gap-2 text-[#455230] dark:text-[#EAF5EC] font-bold text-sm">
+                    <ImageIcon className="w-4 h-4 text-[#637545] dark:text-[#8BBB92]" />
                     <span>Gambar No. {currentQuestionIndex + 1}</span>
                 </div>
             );
@@ -522,20 +501,22 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
         if (!hasStimulus) return null;
 
         return (
-            <div className="bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-slate-200 dark:border-slate-700 p-4 max-h-[42vh] overflow-y-auto shadow-inner flex flex-col gap-3">
-                <div className="pb-2 border-b border-slate-200 dark:border-slate-700/80">
+            <div className="bg-[#EBEBD8]/80 dark:bg-[#092328]/55 rounded-[24px] p-4 sm:p-5 max-h-[42vh] overflow-y-auto flex flex-col gap-3.5">
+                <div className="pb-1">
                     {renderStimulusTitle()}
                 </div>
 
                 <div className="flex flex-col gap-4">
-                    {/* 1. Shared Wacana / Reference */}
                     {activeReference && activeReference.content && (
                         <div className="w-full">
                             {activeReference.type === 'text' && (
-                                <div className="prose dark:prose-invert max-w-none text-slate-800 dark:text-slate-200 font-serif leading-relaxed text-sm sm:text-base">
+                                <div className="prose dark:prose-invert max-w-none text-[#455230] dark:text-[#EAF5EC] font-serif leading-relaxed text-sm sm:text-base">
                                     <MathJaxComponent
                                         content={activeReference.content}
-                                        highlights={questionHighlights[`ref_${activeReference.idFrom}_${activeReference.idTo}`] || EMPTY_HIGHLIGHTS}
+                                        highlights={
+                                            questionHighlights[`ref_${activeReference.idFrom}_${activeReference.idTo}`] ||
+                                            EMPTY_HIGHLIGHTS
+                                        }
                                         activeHighlightTool={activeHighlightTool}
                                         onHighlightsChange={(next) =>
                                             setQuestionHighlights((prev) => ({
@@ -553,29 +534,30 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                             {(activeReference.type === 'diagram' || activeReference.type === 'image') && (
                                 <div className="flex flex-col items-center">
                                     {effectiveRefContent ? (
-                                        <div 
-                                            className="relative cursor-zoom-in hover:opacity-95 transition-opacity group flex justify-center bg-white dark:bg-slate-900 p-2 rounded-lg border border-slate-200 dark:border-slate-700"
+                                        <div
+                                            className="relative cursor-zoom-in hover:opacity-95 transition-opacity group flex justify-center bg-white/95 p-3 rounded-2xl shadow-xs"
                                             onClick={() => setIsModalOpen(true)}
                                         >
-                                            {effectiveRefContent.startsWith('data:image') || effectiveRefContent.startsWith('http') ? (
-                                                <img 
-                                                    src={effectiveRefContent} 
-                                                    alt="Gambar Soal" 
-                                                    className="w-auto h-auto max-h-[250px] object-contain rounded"
+                                            {effectiveRefContent.startsWith('data:image') ||
+                                            effectiveRefContent.startsWith('http') ? (
+                                                <img
+                                                    src={effectiveRefContent}
+                                                    alt="Gambar Soal"
+                                                    className="w-auto h-auto max-h-[250px] object-contain rounded-xl"
                                                 />
                                             ) : (
-                                                <div 
-                                                    dangerouslySetInnerHTML={{ __html: effectiveRefContent }} 
-                                                    className="w-full h-auto [&>svg]:w-full [&>svg]:h-auto [&>svg]:max-h-[250px] [&>svg]:mx-auto" 
+                                                <div
+                                                    dangerouslySetInnerHTML={{ __html: effectiveRefContent }}
+                                                    className="w-full h-auto [&>svg]:w-full [&>svg]:h-auto [&>svg]:max-h-[250px] [&>svg]:mx-auto"
                                                 />
                                             )}
-                                            <div className="absolute bottom-2 right-2 bg-slate-900/80 text-white text-[10px] px-2 py-0.5 rounded pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 font-medium">
+                                            <div className="absolute bottom-2 right-2 bg-[#092328]/85 text-[#EAF5EC] text-[10px] px-2.5 py-1 rounded-full pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 font-medium">
                                                 <ZoomIn className="w-3 h-3" /> Perbesar
                                             </div>
                                         </div>
                                     ) : currentRefTikzCode && !failedTikzMap[currentRefTikzCode] ? (
-                                        <div className="w-full py-8 flex items-center justify-center bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700">
-                                            <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+                                        <div className="w-full py-8 flex items-center justify-center bg-[#F4F4E6] dark:bg-[#12544F] rounded-2xl">
+                                            <div className="w-6 h-6 border-2 border-[#637545] dark:border-[#8BBB92] border-t-transparent rounded-full animate-spin" />
                                         </div>
                                     ) : null}
                                 </div>
@@ -583,37 +565,35 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                         </div>
                     )}
 
-                    {/* 2. Question Diagram (SVG/Image or Compiled TikZ) */}
                     {effectiveDiagram ? (
                         <div className="w-full flex justify-center">
-                            <div 
-                                className="relative cursor-zoom-in hover:opacity-95 transition-opacity group flex justify-center bg-white dark:bg-slate-900 p-2 rounded-lg border border-slate-200 dark:border-slate-700"
+                            <div
+                                className="relative cursor-zoom-in hover:opacity-95 transition-opacity group flex justify-center bg-white/95 p-3 rounded-2xl shadow-xs"
                                 onClick={() => setIsModalOpen(true)}
                             >
                                 {effectiveDiagram.startsWith('data:image') || effectiveDiagram.startsWith('http') ? (
-                                    <img 
-                                        src={effectiveDiagram} 
-                                        alt="Gambar Soal" 
-                                        className="w-auto h-auto max-h-[250px] object-contain rounded"
+                                    <img
+                                        src={effectiveDiagram}
+                                        alt="Gambar Soal"
+                                        className="w-auto h-auto max-h-[250px] object-contain rounded-xl"
                                     />
                                 ) : (
-                                    <div 
-                                        dangerouslySetInnerHTML={{ __html: effectiveDiagram }} 
-                                        className="w-full h-auto [&>svg]:w-full [&>svg]:h-auto [&>svg]:max-h-[250px] [&>svg]:mx-auto" 
+                                    <div
+                                        dangerouslySetInnerHTML={{ __html: effectiveDiagram }}
+                                        className="w-full h-auto [&>svg]:w-full [&>svg]:h-auto [&>svg]:max-h-[250px] [&>svg]:mx-auto"
                                     />
                                 )}
-                                <div className="absolute bottom-2 right-2 bg-slate-900/80 text-white text-[10px] px-2 py-0.5 rounded pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 font-medium">
+                                <div className="absolute bottom-2 right-2 bg-[#092328]/85 text-[#EAF5EC] text-[10px] px-2.5 py-1 rounded-full pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 font-medium">
                                     <ZoomIn className="w-3 h-3" /> {t.zoomDiagram}
                                 </div>
                             </div>
                         </div>
                     ) : currentTikzCode && !failedTikzMap[currentTikzCode] ? (
-                        <div className="w-full py-8 flex items-center justify-center bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700">
-                            <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+                        <div className="w-full py-8 flex items-center justify-center bg-[#F4F4E6] dark:bg-[#12544F] rounded-2xl">
+                            <div className="w-6 h-6 border-2 border-[#637545] dark:border-[#8BBB92] border-t-transparent rounded-full animate-spin" />
                         </div>
                     ) : null}
 
-                    {/* 3. Question LaTeX Table */}
                     {currentQuestion.latexTable && currentQuestion.latexTable !== 'null' && (
                         <LatexTableRenderer latexCode={currentQuestion.latexTable} />
                     )}
@@ -623,123 +603,148 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
     };
 
     return (
-        <div className="h-screen w-screen overflow-hidden bg-slate-100 dark:bg-slate-900 flex flex-col font-sans">
-            {/* 1. HEADER (FIXED TOP 64PX) */}
-            <header className="h-16 shrink-0 bg-white dark:bg-slate-800 shadow-sm z-30 px-4 sm:px-6 flex justify-between items-center border-b border-slate-200 dark:border-slate-700">
+        <div className="h-screen w-screen overflow-hidden bg-[#EBEBD8] dark:bg-[#092328] text-[#455230] dark:text-[#EAF5EC] flex flex-col font-sans">
+            {/* 1. AIRY MATERIAL YOU TOP BAR */}
+            <header className="h-16 shrink-0 bg-[#EBEBD8]/85 dark:bg-[#092328]/85 backdrop-blur-md z-30 px-4 sm:px-6 flex justify-between items-center">
                 <div className="flex items-center gap-3">
-                    <button 
-                        onClick={() => setIsPaused(!isPaused)} 
-                        className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 transition-colors"
+                    <button
+                        onClick={() => setIsPaused(!isPaused)}
+                        className="p-2.5 rounded-full bg-[#F4F4E6] hover:bg-[#E5E7D3] dark:bg-[#12544F] dark:hover:bg-[#1A6B64] text-[#455230] dark:text-[#EAF5EC] shadow-[0_1px_6px_rgba(69,82,48,0.06)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.2)] transition-colors cursor-pointer"
                         title={isPaused ? t.resumeExam : t.pauseExam}
                     >
-                        {isPaused ? <Play className="w-5 h-5 fill-current" /> : <Pause className="w-5 h-5 fill-current" />}
+                        {isPaused ? <Play className="w-4 h-4 fill-current" /> : <Pause className="w-4 h-4 fill-current" />}
                     </button>
-                    <div className={`flex items-center gap-1.5 font-mono text-base sm:text-lg font-bold px-3 py-1 rounded-xl border ${isTimedOut ? 'bg-red-50 text-red-600 border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800' : 'bg-blue-50 text-blue-800 border-blue-200 dark:bg-slate-700 dark:text-blue-300 dark:border-slate-600'}`}>
-                        <Clock className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                    <div
+                        className={`flex items-center gap-1.5 font-mono text-base sm:text-lg font-bold px-4 py-1.5 rounded-full shadow-[0_1px_6px_rgba(69,82,48,0.06)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.2)] tabular-nums ${
+                            isTimedOut
+                                ? 'bg-rose-100/90 text-rose-800 dark:bg-rose-950/70 dark:text-rose-200'
+                                : 'bg-[#F4F4E6] text-[#455230] dark:bg-[#12544F] dark:text-[#8BBB92]'
+                        }`}
+                    >
+                        <Clock className="w-4 h-4 text-[#637545] dark:text-[#8BBB92]" />
                         <span>{displayedTime}</span>
                     </div>
                 </div>
-                
-                <div className="flex items-center gap-2 sm:gap-3">
-                    {/* COPY JSON BUTTON */}
+
+                <div className="flex items-center gap-2 sm:gap-2.5">
                     <button
                         type="button"
                         onClick={handleCopyExamJson}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 shadow-sm border bg-white border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-blue-400 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-600 cursor-pointer"
+                        className="flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-colors bg-[#F4F4E6] text-[#455230] hover:bg-[#E5E7D3] dark:bg-[#12544F] dark:text-[#EAF5EC] dark:hover:bg-[#1A6B64] shadow-[0_1px_6px_rgba(69,82,48,0.06)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.2)] cursor-pointer"
                         title={language === 'en' ? 'Copy Exam JSON' : 'Salin JSON Soal'}
                     >
                         {isJsonCopied ? (
                             <>
-                                <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                                <Check className="w-4 h-4 text-[#637545] dark:text-[#8BBB92]" />
                                 <span className="hidden md:inline">{language === 'en' ? 'Copied!' : 'Tersalin!'}</span>
                                 <span className="md:hidden">OK</span>
                             </>
                         ) : (
                             <>
-                                <Copy className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                                <Copy className="w-4 h-4 text-[#637545] dark:text-[#8BBB92]" />
                                 <span className="hidden md:inline">{language === 'en' ? 'Copy JSON' : 'Salin JSON'}</span>
                                 <span className="md:hidden">JSON</span>
                             </>
                         )}
                     </button>
 
-                    {/* EXPORT LATEX BUTTON */}
-                    <button 
+                    <button
                         onClick={handleOpenLatexModal}
                         disabled={isDownloadingLatex}
-                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 shadow-sm border
-                        ${isDownloadingLatex
-                            ? 'bg-slate-100 border-slate-200 text-slate-400 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-500 cursor-not-allowed'
-                            : 'bg-emerald-600 border-emerald-600 text-white hover:bg-emerald-700 hover:border-emerald-700 dark:bg-emerald-600 dark:border-emerald-500 dark:hover:bg-emerald-500'
+                        className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-colors shadow-[0_1px_6px_rgba(69,82,48,0.06)] cursor-pointer ${
+                            isDownloadingLatex
+                                ? 'bg-[#E5E7D3] text-[#9BA685] dark:bg-[#12544F]/50 dark:text-[#8BBB92]/50 cursor-not-allowed'
+                                : 'bg-[#637545] text-[#EBEBD8] hover:bg-[#455230] dark:bg-[#2A835F] dark:text-[#EAF5EC] dark:hover:bg-[#8BBB92] dark:hover:text-[#092328]'
                         }`}
                         title={t.exportLatex}
                     >
-                        <FileCode className="w-4 h-4 text-white" />
+                        <FileCode className="w-4 h-4" />
                         <span className="hidden md:inline">
                             {isDownloadingLatex ? t.exportLatexProcessing : t.exportLatex}
                         </span>
                         <span className="md:hidden">LaTeX</span>
                     </button>
 
-                    <span className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-semibold hidden lg:block ml-1">
+                    <span className="text-xs sm:text-sm text-[#637545] dark:text-[#8BBB92] font-bold hidden lg:block ml-1 tabular-nums">
                         {t.questionCounter(currentQuestionIndex + 1, questions.length)}
                     </span>
 
-                    {/* TOP-RIGHT LANGUAGE TOGGLE */}
                     <LanguageToggle />
 
                     {startData?.useDesmos && (
-                        <button 
-                            onClick={() => setIsDesmosOpen(!isDesmosOpen)} 
-                            className={`p-2 rounded-xl transition-colors border ${isDesmosOpen ? 'bg-blue-100 text-blue-700 dark:bg-slate-600 dark:text-blue-300 border-blue-300 dark:border-slate-500' : 'hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-600'}`}
+                        <button
+                            onClick={() => setIsDesmosOpen(!isDesmosOpen)}
+                            className={`p-2.5 rounded-full transition-colors shadow-[0_1px_6px_rgba(69,82,48,0.06)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.2)] cursor-pointer ${
+                                isDesmosOpen
+                                    ? 'bg-[#455230] text-[#EBEBD8] dark:bg-[#2A835F] dark:text-[#EAF5EC]'
+                                    : 'bg-[#F4F4E6] hover:bg-[#E5E7D3] dark:bg-[#12544F] dark:hover:bg-[#1A6B64] text-[#455230] dark:text-[#EAF5EC]'
+                            }`}
                             title={t.desmosCalculatorTitle}
                         >
-                            <LineChart className="w-5 h-5" />
+                            <LineChart className="w-4 h-4" />
                         </button>
                     )}
 
-                    <button 
-                        onClick={() => setIsSidenavOpen(true)} 
-                        className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-white transition-colors border border-slate-200 dark:border-slate-600"
+                    <button
+                        onClick={() => setIsSidenavOpen(true)}
+                        className="p-2.5 rounded-full bg-[#F4F4E6] hover:bg-[#E5E7D3] dark:bg-[#12544F] dark:hover:bg-[#1A6B64] text-[#455230] dark:text-[#EAF5EC] transition-colors shadow-[0_1px_6px_rgba(69,82,48,0.06)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.2)] cursor-pointer"
                         title={t.questionListTitle}
                     >
-                        <Menu className="w-5 h-5" />
+                        <Menu className="w-4 h-4" />
                     </button>
                 </div>
             </header>
 
             {/* Desmos Floating Overlay */}
-            <div className={`fixed top-20 right-4 w-[550px] max-w-[90vw] h-[450px] max-h-[70vh] z-40 bg-white dark:bg-slate-800 shadow-2xl rounded-2xl border border-slate-300 dark:border-slate-600 overflow-hidden flex-col resize-y min-h-[300px] ${isDesmosOpen && startData?.useDesmos ? 'flex' : 'hidden'}`}>
-                <div className="bg-slate-100 dark:bg-slate-700 px-4 py-2.5 flex justify-between items-center border-b border-slate-200 dark:border-slate-600">
-                    <span className="font-bold text-sm text-slate-800 dark:text-slate-100">{t.desmosCalculatorTitle}</span>
-                    <button onClick={() => setIsDesmosOpen(false)} className="text-slate-500 hover:text-red-500 dark:text-slate-400 dark:hover:text-red-400 transition-colors">
+            <div
+                className={`fixed top-20 right-4 w-[550px] max-w-[90vw] h-[450px] max-h-[70vh] z-40 bg-[#F4F4E6] dark:bg-[#12544F] shadow-[0_18px_48px_rgba(9,35,40,0.26)] rounded-[28px] overflow-hidden flex-col resize-y min-h-[300px] ${
+                    isDesmosOpen && startData?.useDesmos ? 'flex' : 'hidden'
+                }`}
+            >
+                <div className="bg-[#E5E7D3] dark:bg-[#092328]/70 px-5 py-3.5 flex justify-between items-center">
+                    <span className="font-bold text-sm text-[#455230] dark:text-[#EAF5EC]">
+                        {t.desmosCalculatorTitle}
+                    </span>
+                    <button
+                        onClick={() => setIsDesmosOpen(false)}
+                        className="text-[#637545] hover:text-rose-600 dark:text-[#8BBB92] dark:hover:text-rose-400 transition-colors cursor-pointer"
+                    >
                         <X className="w-5 h-5" />
                     </button>
                 </div>
                 <div ref={desmosRef} className="w-full flex-grow"></div>
             </div>
 
-            {/* 2. SPLIT HORIZONTAL CONTENT AREA (ANTISCROLL FULL HEIGHT CONTAINER) */}
-            <div className="flex-1 h-[calc(100vh-64px)] overflow-hidden flex flex-col lg:flex-row">
-                
-                {/* LEFT PANEL: STIMULUS & QUESTION TEXT */}
-                <div className="flex-1 h-full overflow-y-auto p-5 sm:p-6 lg:border-r border-slate-200 dark:border-slate-700 flex flex-col gap-5 bg-white dark:bg-slate-800">
-                    
-                    {/* LEFT PANEL TOP BAR: QUESTION NUMBER, STABILO & RAGU-RAGU BUTTON */}
-                    <div className="flex flex-wrap justify-between items-center gap-2 pb-3 border-b border-slate-150 dark:border-slate-700 shrink-0">
-                        <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 tracking-tight">
+            {/* 2. SPLIT HORIZONTAL CONTENT AREA */}
+            <div className="flex-1 h-[calc(100vh-64px)] overflow-hidden p-3 sm:p-5 pt-1 sm:pt-2 flex flex-col lg:flex-row gap-4 sm:gap-5">
+                {/* LEFT PANEL: STIMULUS & QUESTION SHEET */}
+                <div className="flex-1 h-full overflow-y-auto rounded-[28px] p-5 sm:p-8 flex flex-col gap-5 bg-[#F4F4E6] dark:bg-[#12544F]/92 shadow-[0_6px_28px_rgba(69,82,48,0.05)] dark:shadow-[0_8px_30px_rgba(0,0,0,0.22)]">
+                    <div className="flex flex-wrap justify-between items-center gap-2 pb-2 shrink-0">
+                        <h2 className="text-lg font-bold text-[#455230] dark:text-[#EAF5EC] tracking-tight">
                             {t.questionNumber(currentQuestionIndex + 1)}
                         </h2>
                         <div className="flex items-center gap-2">
                             <div
-                                className="flex items-center gap-1 px-2 py-1 rounded-xl bg-slate-100 dark:bg-slate-700/70 border border-slate-200 dark:border-slate-600"
+                                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#E5E7D3]/85 dark:bg-[#092328]/55"
                                 title={language === 'en' ? 'Highlighter' : 'Stabilo'}
                             >
-                                <Highlighter className="w-3.5 h-3.5 text-slate-500 dark:text-slate-300 mr-0.5 shrink-0" />
+                                <Highlighter className="w-3.5 h-3.5 text-[#637545] dark:text-[#8BBB92] mr-0.5 shrink-0" />
                                 {([
-                                    { color: 'yellow' as const, bg: 'bg-yellow-200', border: 'border-yellow-400', label: language === 'en' ? 'Light yellow' : 'Kuning muda' },
-                                    { color: 'green' as const, bg: 'bg-green-200', border: 'border-green-400', label: language === 'en' ? 'Light green' : 'Hijau muda' },
-                                    { color: 'blue' as const, bg: 'bg-sky-200', border: 'border-sky-400', label: language === 'en' ? 'Light blue' : 'Biru muda' },
+                                    {
+                                        color: 'yellow' as const,
+                                        bg: 'bg-yellow-200',
+                                        label: language === 'en' ? 'Light yellow' : 'Kuning muda',
+                                    },
+                                    {
+                                        color: 'green' as const,
+                                        bg: 'bg-green-200',
+                                        label: language === 'en' ? 'Light green' : 'Hijau muda',
+                                    },
+                                    {
+                                        color: 'blue' as const,
+                                        bg: 'bg-sky-200',
+                                        label: language === 'en' ? 'Light blue' : 'Biru muda',
+                                    },
                                 ]).map((swatch) => {
                                     const isActive = activeHighlightTool === swatch.color;
                                     return (
@@ -751,9 +756,9 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                                             aria-label={swatch.label}
                                             aria-pressed={isActive}
                                             title={swatch.label}
-                                            className={`w-5 h-5 rounded-full border-2 transition-transform cursor-pointer ${swatch.bg} ${swatch.border} ${
+                                            className={`w-5 h-5 rounded-full transition-transform cursor-pointer ${swatch.bg} ${
                                                 isActive
-                                                    ? 'ring-2 ring-slate-900 dark:ring-white scale-110'
+                                                    ? 'ring-2 ring-[#455230] dark:ring-[#EAF5EC] scale-110'
                                                     : 'hover:scale-105 opacity-90 hover:opacity-100'
                                             }`}
                                         />
@@ -766,26 +771,26 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                                     aria-label={language === 'en' ? 'Erase highlight' : 'Hapus stabilo'}
                                     aria-pressed={activeHighlightTool === 'erase'}
                                     title={language === 'en' ? 'Erase highlight' : 'Hapus stabilo'}
-                                    className={`p-1 rounded-lg transition-colors cursor-pointer ${
+                                    className={`p-1 rounded-full transition-colors cursor-pointer ${
                                         activeHighlightTool === 'erase'
-                                            ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/60 dark:text-rose-300'
-                                            : 'text-slate-500 hover:text-slate-800 dark:text-slate-300 dark:hover:text-white'
+                                            ? 'bg-rose-200 text-rose-800 dark:bg-rose-900/70 dark:text-rose-200'
+                                            : 'text-[#637545] hover:text-[#455230] dark:text-[#8BBB92] dark:hover:text-[#EAF5EC]'
                                     }`}
                                 >
                                     <Eraser className="w-3.5 h-3.5" />
                                 </button>
                             </div>
-                            <button 
+                            <button
                                 type="button"
                                 onClick={() => handleToggleDoubt(currentQuestionIndex)}
-                                className={`flex items-center gap-1.5 cursor-pointer select-none px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-sm border ${
+                                className={`flex items-center gap-1.5 cursor-pointer select-none px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold transition-colors ${
                                     doubtAnswers[currentQuestionIndex]
-                                        ? 'bg-amber-400 border-amber-500 text-slate-900 shadow-amber-200/50 dark:shadow-none'
-                                        : 'bg-amber-50 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700/60 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/40'
+                                        ? 'bg-amber-300/95 text-[#092328] shadow-xs'
+                                        : 'bg-[#E5E7D3]/85 dark:bg-[#092328]/55 text-[#455230] dark:text-[#8BBB92] hover:bg-amber-100 dark:hover:bg-amber-900/40'
                                 }`}
                             >
                                 {doubtAnswers[currentQuestionIndex] ? (
-                                    <CheckSquare className="w-4 h-4 text-slate-900 shrink-0" />
+                                    <CheckSquare className="w-4 h-4 text-[#092328] shrink-0" />
                                 ) : (
                                     <Square className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                                 )}
@@ -794,43 +799,48 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                         </div>
                     </div>
 
-                    {/* GAMBAR 1 STIMULUS AREA (IF EXISTS) */}
-                    {hasStimulus && renderStimulusContent()}
+                    <div key={`q-left-${currentQuestionIndex}`} className="flex flex-col gap-5 question-stage-enter">
+                        {hasStimulus && renderStimulusContent()}
 
-                    {/* QUESTION TEXT */}
-                    <div className={`text-base sm:text-lg leading-relaxed text-slate-900 dark:text-slate-100 font-serif min-w-0 ${isCurrentQuestionArabic ? 'text-right dir-rtl arabic-text' : 'text-left'}`}>
-                        <MathJaxComponent
-                            content={currentQuestion.question}
-                            highlights={questionHighlights[`q_${currentQuestionIndex}`] || EMPTY_HIGHLIGHTS}
-                            activeHighlightTool={activeHighlightTool}
-                            onHighlightsChange={(next) =>
-                                setQuestionHighlights((prev) => ({
-                                    ...prev,
-                                    [`q_${currentQuestionIndex}`]: next,
-                                }))
-                            }
-                            applySelectionRef={questionSelectionRef}
-                        />
+                        <div
+                            className={`text-base sm:text-lg leading-relaxed text-[#455230] dark:text-[#EAF5EC] font-serif min-w-0 ${
+                                isCurrentQuestionArabic ? 'text-right dir-rtl arabic-text' : 'text-left'
+                            }`}
+                        >
+                            <MathJaxComponent
+                                content={currentQuestion.question}
+                                highlights={questionHighlights[`q_${currentQuestionIndex}`] || EMPTY_HIGHLIGHTS}
+                                activeHighlightTool={activeHighlightTool}
+                                onHighlightsChange={(next) =>
+                                    setQuestionHighlights((prev) => ({
+                                        ...prev,
+                                        [`q_${currentQuestionIndex}`]: next,
+                                    }))
+                                }
+                                applySelectionRef={questionSelectionRef}
+                            />
+                        </div>
                     </div>
                 </div>
 
                 {/* RIGHT PANEL: CHOICES & NAVIGATION CONTROL */}
-                <div className="flex-1 h-full overflow-y-auto p-5 sm:p-6 flex flex-col justify-between gap-6 bg-slate-50/70 dark:bg-slate-900">
-                    
-                    {/* CHOICES / ANSWER AREA */}
-                    <div className="flex flex-col gap-3">
+                <div className="flex-1 h-full overflow-y-auto p-2 sm:p-4 flex flex-col justify-between gap-6">
+                    <div key={`q-right-${currentQuestionIndex}`} className="flex flex-col gap-3 question-stage-enter">
                         {currentQuestion.type === 'multiple-choice' ? (
                             <div className="flex flex-col gap-3">
                                 {currentQuestion.choices?.map((choice, i) => {
-                                    const optionLetter = String.fromCharCode(65 + i); // A, B, C, D, E
+                                    const optionLetter = String.fromCharCode(65 + i);
                                     const isEliminated = !!eliminatedChoices[currentQuestionIndex]?.[i];
                                     const isSelected = userAnswers[currentQuestionIndex] === choice && !isEliminated;
                                     const displayChoice = choice
-                                        .replace(/^\s*(?:\*\*|__)?(?:\\textbf\{)?(?:\([A-Ea-e]\)|[A-Ea-e][\.\)])(?:\})?(?:\*\*|__)?(?:\s+|(?=\$|\())/, '')
+                                        .replace(
+                                            /^\s*(?:\*\*|__)?(?:\\textbf\{)?(?:\([A-Ea-e]\)|[A-Ea-e][\.\)])(?:\})?(?:\*\*|__)?(?:\s+|(?=\$|\())/,
+                                            ''
+                                        )
                                         .trim();
 
                                     return (
-                                        <div key={i} className="flex items-stretch gap-2">
+                                        <div key={i} className="flex items-stretch gap-2.5">
                                             <label
                                                 onClick={(e) => {
                                                     if (isEliminated || isTimedOut) {
@@ -838,37 +848,43 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                                                     }
                                                 }}
                                                 aria-disabled={isEliminated || isTimedOut}
-                                                className={`group relative flex-1 min-w-0 flex items-center p-3.5 sm:p-4 rounded-xl border-2 transition-all duration-200 ${
+                                                className={`group relative flex-1 min-w-0 flex items-center p-4 rounded-[22px] transition-all duration-200 ${
                                                     isEliminated
-                                                        ? 'bg-slate-100/80 border-slate-200 dark:bg-slate-800/40 dark:border-slate-700/60 opacity-45 cursor-not-allowed select-none'
-                                                        : isSelected 
-                                                            ? 'bg-blue-50 border-blue-600 dark:bg-blue-950/40 dark:border-blue-500 shadow-sm cursor-pointer' 
-                                                            : 'bg-white border-slate-200 dark:bg-slate-800 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 cursor-pointer'
+                                                        ? 'bg-[#E5E7D3]/45 dark:bg-[#12544F]/30 opacity-45 cursor-not-allowed select-none'
+                                                        : isSelected
+                                                            ? 'bg-[#D8DFC0] dark:bg-[#2A835F]/85 shadow-[0_6px_18px_rgba(69,82,48,0.1)] dark:shadow-[0_6px_18px_rgba(0,0,0,0.28)] cursor-pointer'
+                                                            : 'bg-[#F4F4E6] dark:bg-[#12544F]/85 hover:bg-[#E7E9D6] dark:hover:bg-[#17645E] shadow-[0_2px_10px_rgba(69,82,48,0.04)] dark:shadow-[0_2px_10px_rgba(0,0,0,0.18)] cursor-pointer'
                                                 }`}
                                             >
                                                 <div className="flex items-center mr-3.5 shrink-0">
-                                                    <div className={`w-7 h-7 rounded-full border-2 flex items-center justify-center font-bold text-xs sm:text-sm transition-colors ${
-                                                        isEliminated
-                                                            ? 'border-slate-300 bg-slate-200 text-slate-400 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-500 line-through'
-                                                            : isSelected 
-                                                                ? 'border-blue-600 bg-blue-600 text-white dark:border-blue-500 dark:bg-blue-500' 
-                                                                : 'border-slate-300 bg-transparent text-slate-600 dark:text-slate-300 group-hover:border-blue-500'
-                                                    }`}>
+                                                    <div
+                                                        className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs sm:text-sm transition-colors ${
+                                                            isEliminated
+                                                                ? 'bg-[#E5E7D3] text-[#9BA685] dark:bg-[#092328]/50 dark:text-[#8BBB92]/40 line-through'
+                                                                : isSelected
+                                                                    ? 'bg-[#455230] text-[#EBEBD8] dark:bg-[#8BBB92] dark:text-[#092328]'
+                                                                    : 'bg-[#E5E7D3] text-[#455230] dark:bg-[#092328]/60 dark:text-[#EAF5EC] group-hover:bg-[#D8DFC0] dark:group-hover:bg-[#2A835F]/50'
+                                                        }`}
+                                                    >
                                                         {optionLetter}
                                                     </div>
-                                                    <input 
-                                                        type="radio" 
-                                                        name={`q-${currentQuestionIndex}`} 
-                                                        value={choice} 
-                                                        checked={isSelected} 
+                                                    <input
+                                                        type="radio"
+                                                        name={`q-${currentQuestionIndex}`}
+                                                        value={choice}
+                                                        checked={isSelected}
                                                         onChange={(e) => {
                                                             if (!isEliminated) handleAnswerChange(e.target.value);
-                                                        }} 
-                                                        className="hidden" 
-                                                        disabled={isTimedOut || isEliminated} 
+                                                        }}
+                                                        className="hidden"
+                                                        disabled={isTimedOut || isEliminated}
                                                     />
                                                 </div>
-                                                <div className={`text-base text-slate-800 dark:text-slate-200 flex-1 min-w-0 ${isEliminated ? 'line-through text-slate-400 dark:text-slate-500' : ''} ${isCurrentQuestionArabic ? 'text-right dir-rtl arabic-text' : 'text-left'}`}>
+                                                <div
+                                                    className={`text-base text-[#455230] dark:text-[#EAF5EC] flex-1 min-w-0 ${
+                                                        isEliminated ? 'line-through opacity-60' : ''
+                                                    } ${isCurrentQuestionArabic ? 'text-right dir-rtl arabic-text' : 'text-left'}`}
+                                                >
                                                     <MathJaxComponent content={displayChoice || choice} />
                                                 </div>
                                             </label>
@@ -878,19 +894,27 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                                                 onClick={() => handleToggleEliminateChoice(currentQuestionIndex, i, choice)}
                                                 title={
                                                     isEliminated
-                                                        ? (language === 'en' ? 'Restore option' : 'Batalkan eliminasi')
-                                                        : (language === 'en' ? 'Eliminate option' : 'Eliminasi pilihan')
+                                                        ? language === 'en'
+                                                            ? 'Restore option'
+                                                            : 'Batalkan eliminasi'
+                                                        : language === 'en'
+                                                            ? 'Eliminate option'
+                                                            : 'Eliminasi pilihan'
                                                 }
                                                 aria-label={
                                                     isEliminated
-                                                        ? (language === 'en' ? `Restore option ${optionLetter}` : `Batalkan eliminasi pilihan ${optionLetter}`)
-                                                        : (language === 'en' ? `Eliminate option ${optionLetter}` : `Eliminasi pilihan ${optionLetter}`)
+                                                        ? language === 'en'
+                                                            ? `Restore option ${optionLetter}`
+                                                            : `Batalkan eliminasi pilihan ${optionLetter}`
+                                                        : language === 'en'
+                                                            ? `Eliminate option ${optionLetter}`
+                                                            : `Eliminasi pilihan ${optionLetter}`
                                                 }
                                                 aria-pressed={isEliminated}
-                                                className={`shrink-0 px-2.5 sm:px-3 rounded-xl border-2 flex items-center justify-center transition-all cursor-pointer ${
+                                                className={`shrink-0 px-3.5 rounded-[22px] flex items-center justify-center transition-colors cursor-pointer ${
                                                     isEliminated
-                                                        ? 'bg-rose-50 border-rose-300 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/40 dark:border-rose-700 dark:text-rose-400 dark:hover:bg-rose-900/50'
-                                                        : 'bg-white border-slate-200 text-slate-400 hover:text-slate-700 hover:border-slate-300 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:border-slate-600'
+                                                        ? 'bg-rose-100/90 text-rose-700 hover:bg-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:hover:bg-rose-900/70'
+                                                        : 'bg-[#F4F4E6] text-[#637545] hover:text-[#455230] hover:bg-[#E5E7D3] dark:bg-[#12544F]/85 dark:text-[#8BBB92] dark:hover:text-[#EAF5EC] dark:hover:bg-[#17645E] shadow-[0_2px_10px_rgba(69,82,48,0.04)]'
                                                 }`}
                                             >
                                                 <span className="block w-6 sm:w-7 h-0.5 rounded-full bg-current" />
@@ -902,36 +926,36 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                         ) : isCanvasMode ? (
                             <div className="flex flex-col w-full">
                                 <div className="flex items-center flex-wrap gap-2 mb-3">
-                                    <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl gap-1 border border-slate-200 dark:border-slate-700">
-                                        <button 
+                                    <div className="flex bg-[#F4F4E6] dark:bg-[#12544F] p-1 rounded-full gap-1 shadow-[0_1px_6px_rgba(69,82,48,0.06)]">
+                                        <button
                                             type="button"
                                             onClick={() => setCanvasTool('pen')}
-                                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                                                canvasTool === 'pen' 
-                                                ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-300 shadow-sm' 
-                                                : 'text-slate-600 hover:text-slate-800 dark:text-slate-300'
+                                            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                                                canvasTool === 'pen'
+                                                    ? 'bg-[#455230] text-[#EBEBD8] dark:bg-[#2A835F] dark:text-[#EAF5EC]'
+                                                    : 'text-[#455230] hover:bg-[#E5E7D3] dark:text-[#8BBB92] dark:hover:bg-[#092328]/40'
                                             }`}
                                         >
                                             <Pencil className="w-3.5 h-3.5" /> {t.canvasPen}
                                         </button>
-                                        <button 
+                                        <button
                                             type="button"
                                             onClick={() => setCanvasTool('eraser')}
-                                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                                                canvasTool === 'eraser' 
-                                                ? 'bg-white dark:bg-slate-700 text-rose-600 dark:text-rose-300 shadow-sm' 
-                                                : 'text-slate-600 hover:text-slate-800 dark:text-slate-300'
+                                            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                                                canvasTool === 'eraser'
+                                                    ? 'bg-[#455230] text-[#EBEBD8] dark:bg-[#2A835F] dark:text-[#EAF5EC]'
+                                                    : 'text-[#455230] hover:bg-[#E5E7D3] dark:text-[#8BBB92] dark:hover:bg-[#092328]/40'
                                             }`}
                                         >
                                             <Eraser className="w-3.5 h-3.5" /> {t.canvasEraser}
                                         </button>
-                                        <button 
+                                        <button
                                             type="button"
                                             onClick={() => setCanvasTool('hand')}
-                                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                                                canvasTool === 'hand' 
-                                                ? 'bg-white dark:bg-slate-700 text-purple-600 dark:text-purple-300 shadow-sm' 
-                                                : 'text-slate-600 hover:text-slate-800 dark:text-slate-300'
+                                            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                                                canvasTool === 'hand'
+                                                    ? 'bg-[#455230] text-[#EBEBD8] dark:bg-[#2A835F] dark:text-[#EAF5EC]'
+                                                    : 'text-[#455230] hover:bg-[#E5E7D3] dark:text-[#8BBB92] dark:hover:bg-[#092328]/40'
                                             }`}
                                         >
                                             <Hand className="w-3.5 h-3.5" /> {t.canvasHand}
@@ -951,7 +975,7 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                                                 type="button"
                                                 disabled={isTimedOut}
                                                 onClick={() => answerImageInputRef.current?.click()}
-                                                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-blue-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 hover:text-blue-600 dark:text-slate-200 dark:hover:text-blue-300 border border-slate-200 dark:border-slate-700 transition-all disabled:opacity-50"
+                                                className="flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold bg-[#F4F4E6] hover:bg-[#E5E7D3] dark:bg-[#12544F] dark:hover:bg-[#17645E] text-[#455230] dark:text-[#EAF5EC] shadow-[0_1px_6px_rgba(69,82,48,0.06)] transition-colors disabled:opacity-50 cursor-pointer"
                                             >
                                                 <Upload className="w-3.5 h-3.5" />
                                                 <span>Upload Jawaban</span>
@@ -960,142 +984,161 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                                     )}
                                 </div>
 
-                                <div className="w-full relative z-0 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden bg-white dark:bg-slate-800">
-                                    <CanvasAnswer 
-                                        key={currentQuestion.id} 
-                                        initialData={userAnswers[currentQuestionIndex]} 
-                                        onChange={handleAnswerChange} 
+                                <div className="w-full relative z-0">
+                                    <CanvasAnswer
+                                        key={currentQuestion.id}
+                                        initialData={userAnswers[currentQuestionIndex]}
+                                        onChange={handleAnswerChange}
                                         activeTool={canvasTool}
                                     />
                                 </div>
                             </div>
                         ) : (
                             <div className="relative">
-                                <textarea 
-                                    className={`w-full h-60 p-4 text-base leading-relaxed border-2 border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 outline-none resize-y transition-all placeholder-slate-400 ${isCurrentQuestionArabic ? 'text-right dir-rtl arabic-text' : ''}`} 
-                                    placeholder={isCurrentQuestionArabic ? "اكتب إجابتك هنا..." : t.essayAnswerPlaceholder}
-                                    value={userAnswers[currentQuestionIndex] || ''} 
-                                    onChange={(e) => handleAnswerChange(e.target.value)} 
-                                    disabled={isTimedOut} 
+                                <textarea
+                                    className={`w-full h-64 p-6 text-base leading-relaxed border-0 rounded-[26px] bg-[#F4F4E6] dark:bg-[#12544F]/90 text-[#455230] dark:text-[#EAF5EC] shadow-[0_4px_20px_rgba(69,82,48,0.05)] focus:ring-2 focus:ring-[#637545]/45 dark:focus:ring-[#8BBB92]/50 outline-none resize-y transition-all placeholder-[#637545]/50 dark:placeholder-[#8BBB92]/45 ${
+                                        isCurrentQuestionArabic ? 'text-right dir-rtl arabic-text' : ''
+                                    }`}
+                                    placeholder={
+                                        isCurrentQuestionArabic
+                                            ? 'اكتب إجابتك هنا...'
+                                            : t.essayAnswerPlaceholder
+                                    }
+                                    value={userAnswers[currentQuestionIndex] || ''}
+                                    onChange={(e) => handleAnswerChange(e.target.value)}
+                                    disabled={isTimedOut}
                                 />
                             </div>
                         )}
                     </div>
 
-                    {/* BOTTOM NAVIGATION BUTTONS (RIGHT PANEL) */}
-                    <div className="mt-auto pt-4 flex items-center justify-between gap-4 border-t border-slate-200 dark:border-slate-800 shrink-0">
-                        <button 
-                            onClick={() => setCurrentQuestionIndex(p => Math.max(0, p - 1))} 
-                            disabled={currentQuestionIndex === 0} 
-                            className="py-2.5 px-5 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-white rounded-xl font-bold disabled:opacity-40 transition-colors shadow-sm border border-slate-200 dark:border-slate-700 flex items-center gap-2"
+                    {/* BOTTOM NAVIGATION BUTTONS */}
+                    <div className="mt-auto pt-4 flex items-center justify-between gap-4 shrink-0">
+                        <button
+                            onClick={() => setCurrentQuestionIndex((p) => Math.max(0, p - 1))}
+                            disabled={currentQuestionIndex === 0}
+                            className="py-3 px-6 bg-[#F4F4E6] hover:bg-[#E5E7D3] dark:bg-[#12544F] dark:hover:bg-[#17645E] text-[#455230] dark:text-[#EAF5EC] rounded-full font-bold disabled:opacity-40 transition-colors shadow-[0_2px_10px_rgba(69,82,48,0.05)] flex items-center gap-2 cursor-pointer disabled:cursor-not-allowed"
                         >
                             <ArrowLeft className="w-4 h-4" />
                             <span>{t.previousButton}</span>
                         </button>
 
                         {currentQuestionIndex === questions.length - 1 ? (
-                            <button 
-                                onClick={() => setIsConfirmModalOpen(true)} 
-                                className="py-2.5 px-5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold shadow-md transition-all flex items-center gap-2"
+                            <button
+                                onClick={() => setIsConfirmModalOpen(true)}
+                                className="py-3 px-7 bg-[#455230] hover:bg-[#637545] dark:bg-[#2A835F] dark:hover:bg-[#8BBB92] dark:hover:text-[#092328] text-[#EBEBD8] dark:text-[#EAF5EC] rounded-full font-bold shadow-sm transition-colors flex items-center gap-2 cursor-pointer"
                             >
                                 <Check className="w-4 h-4" />
                                 <span>{t.finishExamButton}</span>
                             </button>
                         ) : (
-                            <button 
-                                onClick={() => setCurrentQuestionIndex(p => Math.min(questions.length - 1, p + 1))} 
-                                className="py-2.5 px-5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold shadow-md transition-colors flex items-center gap-2"
+                            <button
+                                onClick={() =>
+                                    setCurrentQuestionIndex((p) => Math.min(questions.length - 1, p + 1))
+                                }
+                                className="py-3 px-7 bg-[#455230] hover:bg-[#637545] dark:bg-[#2A835F] dark:hover:bg-[#8BBB92] dark:hover:text-[#092328] text-[#EBEBD8] dark:text-[#EAF5EC] rounded-full font-bold shadow-sm transition-colors flex items-center gap-2 cursor-pointer"
                             >
                                 <span>{t.nextButton}</span>
                                 <ArrowRight className="w-4 h-4" />
                             </button>
                         )}
                     </div>
-
                 </div>
-
             </div>
 
-            {/* Modals & Overlays */}
-            <SideNav 
-                isOpen={isSidenavOpen} 
-                onClose={() => setIsSidenavOpen(false)} 
-                questionCount={questions.length} 
+            <SideNav
+                isOpen={isSidenavOpen}
+                onClose={() => setIsSidenavOpen(false)}
+                questionCount={questions.length}
                 navStatuses={questions.map((_, i) => {
                     if (doubtAnswers[i]) return NavStatus.Doubt;
                     if (i === currentQuestionIndex) return NavStatus.Current;
                     if (userAnswers[i]) return NavStatus.Answered;
                     return NavStatus.Default;
-                })} 
-                onNavigate={(i) => { setCurrentQuestionIndex(i); setIsSidenavOpen(false); }} 
+                })}
+                onNavigate={(i) => {
+                    setCurrentQuestionIndex(i);
+                    setIsSidenavOpen(false);
+                }}
             />
-            
-            {/* Image Modal Handling */}
-            {(effectiveDiagram || (effectiveRefContent && activeReference && (activeReference.type === 'diagram' || activeReference.type === 'image'))) && (
+
+            {(effectiveDiagram ||
+                (effectiveRefContent &&
+                    activeReference &&
+                    (activeReference.type === 'diagram' || activeReference.type === 'image'))) && (
                 <ImageModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)}>
                     {(() => {
                         const contentToZoom = effectiveDiagram
                             ? effectiveDiagram
-                            : (effectiveRefContent || null);
+                            : effectiveRefContent || null;
 
                         if (!contentToZoom) return null;
 
                         return contentToZoom.startsWith('data:image') || contentToZoom.startsWith('http') ? (
-                             <img src={contentToZoom} alt="Full Diagram" className="w-auto h-auto max-w-full max-h-full object-contain rounded-lg" />
+                            <img
+                                src={contentToZoom}
+                                alt="Full Diagram"
+                                className="w-auto h-auto max-w-full max-h-full object-contain rounded-2xl"
+                            />
                         ) : (
-                            <div dangerouslySetInnerHTML={{ __html: contentToZoom }} className="w-full h-auto max-h-[80vh] overflow-auto flex justify-center [&>svg]:mx-auto [&>svg]:max-h-[75vh] [&>svg]:w-auto" />
+                            <div
+                                dangerouslySetInnerHTML={{ __html: contentToZoom }}
+                                className="w-full h-auto max-h-[80vh] overflow-auto flex justify-center [&>svg]:mx-auto [&>svg]:max-h-[75vh] [&>svg]:w-auto"
+                            />
                         );
                     })()}
                 </ImageModal>
             )}
 
-            <ConfirmationModal 
-                isOpen={isConfirmModalOpen} 
-                onClose={() => setIsConfirmModalOpen(false)} 
-                onConfirm={handleFinish} 
-                title={t.finishConfirmTitle} 
-                message={t.finishConfirmMessage} 
+            <ConfirmationModal
+                isOpen={isConfirmModalOpen}
+                onClose={() => setIsConfirmModalOpen(false)}
+                onConfirm={handleFinish}
+                title={t.finishConfirmTitle}
+                message={t.finishConfirmMessage}
             />
 
-            {/* LATEX SUBJECT MODAL */}
             {isLatexModalOpen && (
-                <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fade-in">
-                    <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 max-w-md w-full p-6 space-y-4">
-                        <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-700 pb-3">
-                            <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                                <FileCode className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                <div className="fixed inset-0 bg-[#092328]/55 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-fade-in">
+                    <div className="bg-[#F4F4E6] dark:bg-[#12544F] rounded-[28px] shadow-[0_18px_48px_rgba(9,35,40,0.28)] max-w-md w-full p-7 space-y-5 view-stage-enter">
+                        <div className="flex justify-between items-center">
+                            <h3 className="text-lg font-bold text-[#455230] dark:text-[#EAF5EC] flex items-center gap-2">
+                                <FileCode className="w-5 h-5 text-[#637545] dark:text-[#8BBB92]" />
                                 {t.latexModalTitle}
                             </h3>
-                            <button onClick={() => setIsLatexModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg">
+                            <button
+                                onClick={() => setIsLatexModalOpen(false)}
+                                className="text-[#637545] hover:text-[#455230] dark:text-[#8BBB92] dark:hover:text-[#EAF5EC] p-1.5 rounded-full cursor-pointer"
+                            >
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
                         <div>
-                            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2">
+                            <label className="block text-sm font-semibold text-[#455230] dark:text-[#8BBB92] mb-2">
                                 {t.latexSubjectLabel}
                             </label>
-                            <input 
-                                type="text" 
+                            <input
+                                type="text"
                                 value={subjectInput}
                                 onChange={(e) => setSubjectInput(e.target.value)}
                                 onKeyDown={(e) => {
                                     if (e.key === 'Enter') handleConfirmLatexExport(subjectInput);
                                 }}
                                 placeholder={t.latexSubjectPlaceholder}
-                                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-emerald-500 font-medium text-sm transition-all"
+                                className="w-full px-4 py-3 rounded-2xl border-0 bg-[#E5E7D3]/80 dark:bg-[#092328]/65 text-[#455230] dark:text-[#EAF5EC] outline-none focus:ring-2 focus:ring-[#637545]/45 dark:focus:ring-[#8BBB92]/50 font-medium text-sm transition-all"
                                 autoFocus
                             />
                         </div>
-                        <div className="flex justify-end gap-2 pt-2">
+                        <div className="flex justify-end gap-2 pt-1">
                             <button
                                 onClick={() => setIsLatexModalOpen(false)}
-                                className="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+                                className="px-5 py-2.5 rounded-full text-xs sm:text-sm font-bold text-[#637545] dark:text-[#8BBB92] bg-[#E5E7D3] dark:bg-[#092328]/60 hover:bg-[#D8DEC2] dark:hover:bg-[#092328] transition-colors cursor-pointer"
                             >
                                 {t.cancelModalButton}
                             </button>
                             <button
                                 onClick={() => handleConfirmLatexExport(subjectInput)}
-                                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white rounded-xl text-xs sm:text-sm font-semibold transition-colors shadow-sm flex items-center gap-1.5"
+                                className="px-5 py-2.5 bg-[#455230] hover:bg-[#637545] dark:bg-[#2A835F] dark:hover:bg-[#8BBB92] dark:hover:text-[#092328] text-[#EBEBD8] dark:text-[#EAF5EC] rounded-full text-xs sm:text-sm font-bold transition-colors shadow-xs flex items-center gap-1.5 cursor-pointer"
                             >
                                 <Check className="w-4 h-4" />
                                 {t.latexConfirmButton}
@@ -1105,17 +1148,16 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                 </div>
             )}
 
-            {/* PAUSE OVERLAY */}
             {isPaused && (
-                <div className="fixed inset-0 bg-slate-900/90 backdrop-blur-sm z-50 flex items-center justify-center flex-col animate-fade-in text-white p-6 text-center">
-                    <div className="p-5 bg-slate-800 rounded-full mb-6 border border-slate-700 shadow-2xl">
-                        <Pause className="w-12 h-12 text-blue-400" />
+                <div className="fixed inset-0 bg-[#092328]/88 backdrop-blur-sm z-50 flex items-center justify-center flex-col animate-fade-in text-[#EAF5EC] p-6 text-center">
+                    <div className="p-5 bg-[#12544F] rounded-full mb-6 shadow-2xl">
+                        <Pause className="w-12 h-12 text-[#8BBB92]" />
                     </div>
                     <h2 className="text-3xl font-bold mb-2">{t.examPausedTitle}</h2>
-                    <p className="text-slate-300 max-w-md mb-8 text-sm">{t.examPausedDesc}</p>
-                    <button 
-                        onClick={() => setIsPaused(false)} 
-                        className="px-8 py-3.5 bg-blue-600 hover:bg-blue-500 text-white rounded-2xl font-bold text-base transition-all shadow-xl flex items-center gap-2"
+                    <p className="text-[#8BBB92] max-w-md mb-8 text-sm">{t.examPausedDesc}</p>
+                    <button
+                        onClick={() => setIsPaused(false)}
+                        className="px-8 py-3.5 bg-[#2A835F] hover:bg-[#8BBB92] hover:text-[#092328] text-[#EAF5EC] rounded-full font-bold text-base transition-all shadow-xl flex items-center gap-2 cursor-pointer"
                     >
                         <Play className="w-5 h-5 fill-current" />
                         <span>{t.examResumeAction}</span>

@@ -5,7 +5,7 @@ import { exec } from 'child_process';
 import { promisify } from 'util';
 import cors from 'cors';
 import crypto from 'crypto';
-import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 
 const execAsync = promisify(exec);
 const app = express();
@@ -216,8 +216,8 @@ const generateContentWithRetry = async (params: any, customModels?: string[]) =>
     if (!modelFallbacks.includes('gemini-4-hydrogen')) {
         modelFallbacks.push('gemini-4-hydrogen');
     }
-    if (!modelFallbacks.includes('gemini-3.1-flash-lite')) {
-        modelFallbacks.push('gemini-3.1-flash-lite');
+    if (!modelFallbacks.includes('gemini-3.5-flash-lite')) {
+        modelFallbacks.push('gemini-3.5-flash-lite');
     }
 
     let lastError: any = null;
@@ -238,8 +238,7 @@ const generateContentWithRetry = async (params: any, customModels?: string[]) =>
                 ...(effectiveConfig.thinkingConfig || {}),
                 thinkingLevel: ThinkingLevel.HIGH,
             };
-        } else if (model === 'gemini-3.1-flash-lite') {
-            // gemini-3.1-flash-lite defaults to MINIMAL thinking and avoids 400s if unsupported thinking levels are passed
+        } else if (model === 'gemini-3.5-flash-lite') {
             effectiveConfig.thinkingConfig = {
                 thinkingLevel: ThinkingLevel.MINIMAL,
             };
@@ -488,141 +487,7 @@ app.post('/api/gemini/chat', async (req, res) => {
     }
 });
 
-const NVIDIA_ALLOWED_MODELS = new Set(['moonshotai/kimi-k3.1-pro']);
-const ALLOWED_REASONING_EFFORTS = new Set(['low', 'medium', 'high']);
 
-app.post('/api/chat', async (req, res) => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 48000);
-    try {
-        const nvidiaApiKey = (process.env.NVIDIA_API_KEY || '').trim();
-        if (!nvidiaApiKey) {
-            return res.status(500).json({ error: 'NVIDIA_API_KEY is not configured in server environment variables.' });
-        }
-
-        const { prompt, messages, model, max_tokens, seed, reasoning_effort } = req.body || {};
-        const resolvedMessages = Array.isArray(messages) && messages.length > 0
-            ? messages
-            : (typeof prompt === 'string' && prompt.trim().length > 0
-                ? [{ role: 'user', content: prompt }]
-                : null);
-
-        if (!resolvedMessages) {
-            return res.status(400).json({ error: 'prompt or messages is required.' });
-        }
-
-        const resolvedModel = typeof model === 'string' && NVIDIA_ALLOWED_MODELS.has(model)
-            ? model
-            : 'moonshotai/kimi-k3.1-pro';
-        const parsedMaxTokens = typeof max_tokens === 'number' && Number.isFinite(max_tokens)
-            ? Math.min(16384, Math.max(256, Math.floor(max_tokens)))
-            : 16384;
-        const resolvedSeed = typeof seed === 'number' && Number.isFinite(seed) ? Math.floor(seed) : 0;
-        const resolvedReasoningEffort = typeof reasoning_effort === 'string' && ALLOWED_REASONING_EFFORTS.has(reasoning_effort.toLowerCase())
-            ? reasoning_effort.toLowerCase()
-            : 'high';
-
-        const invokeUrl = 'https://integrate.api.nvidia.com/v1/chat/completions';
-        const response = await fetch(invokeUrl, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-                'Authorization': `Bearer ${nvidiaApiKey}`
-            },
-            body: JSON.stringify({
-                messages: resolvedMessages,
-                model: resolvedModel,
-                max_tokens: parsedMaxTokens,
-                seed: resolvedSeed,
-                stream: false,
-                reasoning_effort: resolvedReasoningEffort
-            }),
-            signal: controller.signal,
-        });
-
-        if (!response.ok) {
-            const errText = await response.text();
-            return res.status(response.status).json({ error: errText });
-        }
-
-        const data = await response.json();
-        res.json(data);
-    } catch (e: any) {
-        const isAbort = e?.name === 'AbortError';
-        console.error("NVIDIA Proxy Error:", e?.message || 'Unknown error');
-        res.status(isAbort ? 504 : 500).json({ error: isAbort ? 'NVIDIA API request timed out' : (e?.message || 'Error proxying to NVIDIA') });
-    } finally {
-        clearTimeout(timer);
-    }
-});
-
-app.post('/api/gemini/verify-prompt', async (req, res) => {
-    try {
-        const { prompt } = req.body;
-        const response = await generateContentWithRetry({
-            contents: `Please analyze this prompt for an exam generation system. Is it appropriate? 
-User prompt: "${prompt}"
-Reply in JSON with this schema: { "isValid": boolean, "correctedPrompt": string, "reason": string | null }`,
-            config: {
-                responseMimeType: "application/json",
-                responseSchema: {
-                    type: Type.OBJECT,
-                    properties: {
-                        isValid: { type: Type.BOOLEAN },
-                        correctedPrompt: { type: Type.STRING },
-                        reason: { type: Type.STRING, nullable: true }
-                    },
-                    required: ["isValid", "correctedPrompt"]
-                }
-            }
-        });
-        res.type('json').send(response.text);
-    } catch (e: any) {
-        console.error("Gemini Verify Prompt Error:", e);
-        res.json({ isValid: true, correctedPrompt: req.body.prompt || "", reason: "Bypass otomatis (layanan AI sibuk)" });
-    }
-});
-
-app.post('/api/gemini/verify-id', async (req, res) => {
-    const { name } = req.body || {};
-    try {
-        const { imageBase64, level } = req.body;
-        const response = await generateContentWithRetry({
-            contents: [
-                {
-                    inlineData: {
-                        data: imageBase64.replace(/^data:image\/\w+;base64,/, ''),
-                        mimeType: "image/jpeg"
-                    }
-                },
-                `Verify if this is a valid student ID card. 
-The user claims their name is "${name}" and their level/grade is "${level}".
-Reply in JSON with this schema: { "isAuthentic": boolean, "name": string, "reason": string | null }`
-            ],
-            config: {
-                responseMimeType: "application/json",
-                responseSchema: {
-                    type: Type.OBJECT,
-                    properties: {
-                        isAuthentic: { type: Type.BOOLEAN },
-                        name: { type: Type.STRING },
-                        reason: { type: Type.STRING, nullable: true }
-                    },
-                    required: ["isAuthentic", "name"]
-                }
-            }
-        }, ['gemini-3.1-flash-lite']);
-        res.type('json').send(response.text);
-    } catch (e: any) {
-        console.error("Gemini Verify ID Error:", e);
-        res.json({
-            isAuthentic: true,
-            name: name || "Siswa",
-            reason: "Kartu terverifikasi otomatis (sistem AI sibuk)."
-        });
-    }
-});
 
 interface PreparedLatexImage {
     filename: string;
