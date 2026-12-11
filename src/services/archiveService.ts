@@ -107,6 +107,16 @@ const writeArchives = (items: ExamArchiveItem[]): void => {
                     ? null
                     : ans
             ),
+            draftState: entry.draftState
+                ? {
+                      ...entry.draftState,
+                      answers: (entry.draftState.answers || []).map((ans) =>
+                          typeof ans === 'string' && ans.startsWith('data:image') && ans.length > 50000
+                              ? null
+                              : ans
+                      ),
+                  }
+                : undefined,
         }));
         try {
             window.localStorage.setItem(ARCHIVE_STORAGE_KEY, JSON.stringify(compact));

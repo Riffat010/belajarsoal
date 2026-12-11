@@ -46,10 +46,24 @@ export interface QuestionResult {
     status: 'loading' | 'done' | 'error';
 }
 
+export interface CbtDraftState {
+    answers: (string | null)[];
+    timers: number[];
+    remainingSeconds?: number;
+    currentQuestionIndex?: number;
+    doubtAnswers?: Record<number, boolean>;
+    eliminatedChoices?: Record<number, Record<number, boolean>>;
+    questionHighlights?: Record<string, {
+        textSpans: { start: number; end: number; color: 'yellow' | 'green' | 'blue' }[];
+        mjxColors: Record<number, 'yellow' | 'green' | 'blue'>;
+    }>;
+    updatedAt: number;
+}
+
 export interface ExamArchiveItem {
     id: string;
     subject: string;
-    finalScore: number;
+    finalScore: number | null;
     questions: Question[];
     answers: (string | null)[];
     timers: number[];
@@ -59,6 +73,7 @@ export interface ExamArchiveItem {
     useDesmos?: boolean;
     colorIndex: number;
     completedAt: number;
+    draftState?: CbtDraftState;
 }
 
 export interface StartData {
@@ -70,6 +85,7 @@ export interface StartData {
     detectedSubjectName?: string;
     importedQuestions?: Question[];
     archiveId?: string;
+    initialDraft?: CbtDraftState | null;
 }
 
 export interface Criteria {

@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { Question, UserData, View, StartData, ExamArchiveItem } from './types';
+import { createArchiveId } from './services/archiveService';
 import StartScreen from './components/StartScreen';
 import CbtScreen from './components/CbtScreen';
 import ResultScreen from './components/ResultScreen';
@@ -64,22 +65,27 @@ const App: React.FC = () => {
                 return;
             }
 
+            const resolvedStartData: StartData = {
+                ...data,
+                archiveId: data.archiveId || createArchiveId(),
+            };
+
             transitionToView('cbt', () => {
-                setUserData(data.userData);
-                setLastStartData(data);
+                setUserData(resolvedStartData.userData);
+                setLastStartData(resolvedStartData);
                 setActiveArchive(null);
                 setTestSettings({
                     mode: 'freestyle',
-                    time: (data.customTime || 60) * 60,
+                    time: (resolvedStartData.customTime || 60) * 60,
                 });
 
-                if (data.detectedSubjectName && data.detectedSubjectName.trim()) {
-                    localStorage.setItem('detectedSubjectName', data.detectedSubjectName.trim());
+                if (resolvedStartData.detectedSubjectName && resolvedStartData.detectedSubjectName.trim()) {
+                    localStorage.setItem('detectedSubjectName', resolvedStartData.detectedSubjectName.trim());
                 } else {
                     localStorage.removeItem('detectedSubjectName');
                 }
 
-                setQuestions(data.importedQuestions || []);
+                setQuestions(resolvedStartData.importedQuestions || []);
             });
         },
         [transitionToView]

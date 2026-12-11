@@ -326,6 +326,7 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
             'Soal Latihan';
 
         const existing = getExamArchives();
+        const existingItem = existing.find((x) => x.id === resolvedArchiveIdRef.current);
         saveExamArchive({
             id: resolvedArchiveIdRef.current,
             subject: resolvedSubject,
@@ -337,8 +338,9 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
             userData,
             durationMinutes,
             useDesmos,
-            colorIndex: pickNextColorIndex(existing),
+            colorIndex: existingItem ? existingItem.colorIndex : pickNextColorIndex(existing),
             completedAt: Date.now(),
+            draftState: undefined,
         });
     }, [
         gradingResults,

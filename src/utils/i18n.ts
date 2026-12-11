@@ -277,7 +277,7 @@ export const translations: Record<Language, TranslationDictionary> = {
         navUnanswered: "Belum",
         exitExamButton: "Keluar ke Beranda",
         exitConfirmTitle: "Konfirmasi Keluar CBT",
-        exitConfirmMessage: "Apakah Anda yakin ingin keluar dari sesi CBT dan kembali ke dashboard beranda? Jawaban yang belum dikumpulkan tidak akan disimpan.",
+        exitConfirmMessage: "Apakah Anda yakin ingin keluar dari sesi CBT dan kembali ke dashboard beranda? Jawaban yang telah Anda isi akan tetap tersimpan di Arsip BelajarSoal.",
         confirmExitButton: "Ya, Keluar",
 
         reportBadge: "Laporan CBT",
@@ -433,7 +433,7 @@ export const translations: Record<Language, TranslationDictionary> = {
         navUnanswered: "Unanswered",
         exitExamButton: "Exit to Dashboard",
         exitConfirmTitle: "Confirm Exit CBT",
-        exitConfirmMessage: "Are you sure you want to exit this CBT session and return to the dashboard? Unsubmitted answers will not be saved.",
+        exitConfirmMessage: "Are you sure you want to exit this CBT session and return to the dashboard? Your answered questions will be saved in Arsip BelajarSoal.",
         confirmExitButton: "Yes, Exit",
 
         reportBadge: "CBT Report",

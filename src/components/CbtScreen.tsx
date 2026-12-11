@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Question, NavStatus, UserData, StartData } from '../types';
+import { Question, NavStatus, UserData, StartData, CbtDraftState } from '../types';
 import SideNav from './SideNav';
 import ImageModal from './ImageModal';
 import MathJaxComponent, {
@@ -13,6 +13,7 @@ import CanvasAnswer from './CanvasAnswer';
 import LatexTableRenderer from './LatexTableRenderer';
 import { exportQuestionsToLatexZip, compileTikzToPngDataUrl, extractEmbeddedTikz, hasTikzEnvironment } from '../services/latexExportService';
 import { svgToPngBase64 } from '../services/geminiService';
+import { createArchiveId, getExamArchives, pickNextColorIndex, saveExamArchive } from '../services/archiveService';
 import { buildExamJsonString, copyTextToClipboard } from '../utils/examJsonUtils';
 import {
     Play,
@@ -297,17 +298,121 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, onExit, mode
     }, [handleFinish]);
 
     useEffect(() => {
-        if (questions && questions.length > 0) {
-            setUserAnswers((prev) => {
-                if (prev.length === questions.length) return prev;
-                return Array(questions.length).fill(null);
+        if (!questions || questions.length === 0) return;
+
+        const draft = startData?.initialDraft;
+        const hasMatchingAnswers =
+            draft && Array.isArray(draft.answers) && draft.answers.length === questions.length;
+        const hasMatchingTimers =
+            draft && Array.isArray(draft.timers) && draft.timers.length === questions.length;
+
+        setUserAnswers(hasMatchingAnswers ? [...draft.answers] : Array(questions.length).fill(null));
+        setTimeSpent(hasMatchingTimers ? [...draft.timers] : Array(questions.length).fill(0));
+        setDoubtAnswers(draft?.doubtAnswers ? { ...draft.doubtAnswers } : {});
+        setEliminatedChoices(draft?.eliminatedChoices ? { ...draft.eliminatedChoices } : {});
+        setQuestionHighlights(draft?.questionHighlights ? { ...draft.questionHighlights } : {});
+
+        const restoredIndex =
+            typeof draft?.currentQuestionIndex === 'number' &&
+            draft.currentQuestionIndex >= 0 &&
+            draft.currentQuestionIndex < questions.length
+                ? draft.currentQuestionIndex
+                : 0;
+        setCurrentQuestionIndex(restoredIndex);
+
+        const restoredTime =
+            typeof draft?.remainingSeconds === 'number' && draft.remainingSeconds > 0
+                ? draft.remainingSeconds
+                : time;
+        setTotalTime(restoredTime);
+    }, [questions, time, startData?.archiveId, startData?.initialDraft]);
+
+    const handleConfirmExit = useCallback(() => {
+        const archiveId = startData?.archiveId || createArchiveId();
+        const existingArchives = getExamArchives();
+        const existingItem = existingArchives.find((item) => item.id === archiveId);
+
+        const resolvedSubject =
+            (typeof startData?.detectedSubjectName === 'string' && startData.detectedSubjectName.trim()) ||
+            (typeof window !== 'undefined' ? localStorage.getItem('detectedSubjectName') || '' : '').trim() ||
+            existingItem?.subject ||
+            'Soal Latihan';
+
+        const resolvedDurationMinutes =
+            startData?.customTime ||
+            existingItem?.durationMinutes ||
+            (time > 0 ? Math.round(time / 60) : 60);
+
+        const hasAnyAnswer = userAnswers.some(
+            (ans) => ans !== null && ans !== undefined && String(ans).trim() !== ''
+        );
+
+        const draftState: CbtDraftState = {
+            answers: [...userAnswers],
+            timers: [...timeSpent],
+            remainingSeconds: totalTime,
+            currentQuestionIndex,
+            doubtAnswers: { ...doubtAnswers },
+            eliminatedChoices: { ...eliminatedChoices },
+            questionHighlights: { ...questionHighlights },
+            updatedAt: Date.now(),
+        };
+
+        if (existingItem) {
+            const wasAlreadyGraded =
+                existingItem.finalScore !== null && existingItem.finalScore !== undefined;
+
+            if (wasAlreadyGraded) {
+                saveExamArchive({
+                    ...existingItem,
+                    draftState: existingItem.draftState || hasAnyAnswer ? draftState : undefined,
+                });
+            } else {
+                saveExamArchive({
+                    ...existingItem,
+                    subject: resolvedSubject,
+                    finalScore: null,
+                    answers: [...userAnswers],
+                    timers: [...timeSpent],
+                    completedAt: Date.now(),
+                    draftState,
+                });
+            }
+        } else {
+            saveExamArchive({
+                id: archiveId,
+                subject: resolvedSubject,
+                finalScore: null,
+                questions,
+                answers: [...userAnswers],
+                timers: [...timeSpent],
+                gradingResults: {},
+                userData: userData || { name: 'Siswa', level: 'SMA / SMK / MA' },
+                durationMinutes: resolvedDurationMinutes,
+                useDesmos: startData?.useDesmos || false,
+                colorIndex: pickNextColorIndex(existingArchives),
+                completedAt: Date.now(),
+                draftState,
             });
-            setTimeSpent(Array(questions.length).fill(0));
-            setEliminatedChoices({});
-            setQuestionHighlights({});
-            setTotalTime(time);
         }
-    }, [questions, time]);
+
+        setIsExitConfirmModalOpen(false);
+        setIsSidenavOpen(false);
+        onExit?.();
+    }, [
+        startData,
+        time,
+        userAnswers,
+        timeSpent,
+        totalTime,
+        currentQuestionIndex,
+        doubtAnswers,
+        eliminatedChoices,
+        questionHighlights,
+        questions,
+        userData,
+        onExit,
+    ]);
 
     const formatTime = (seconds: number) => {
         const mins = Math.floor(seconds / 60);
@@ -1105,11 +1210,7 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, onExit, mode
                 <ConfirmationModal
                     isOpen={isExitConfirmModalOpen}
                     onClose={() => setIsExitConfirmModalOpen(false)}
-                    onConfirm={() => {
-                        setIsExitConfirmModalOpen(false);
-                        setIsSidenavOpen(false);
-                        onExit();
-                    }}
+                    onConfirm={handleConfirmExit}
                     title={t.exitConfirmTitle}
                     message={t.exitConfirmMessage}
                     confirmLabel={t.confirmExitButton}

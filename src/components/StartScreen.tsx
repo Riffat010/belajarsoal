@@ -460,6 +460,15 @@ const StartScreen: React.FC<StartScreenProps> = ({ onStart, onViewArchiveResult 
     };
 
     const handleRetakeArchive = (archive: ExamArchiveItem) => {
+        const isUngraded = archive.finalScore === null || archive.finalScore === undefined;
+        const fallbackDraft = isUngraded
+            ? {
+                  answers: [...(archive.answers || [])],
+                  timers: [...(archive.timers || [])],
+                  updatedAt: archive.completedAt || Date.now(),
+              }
+            : null;
+
         onStart({
             userData: archive.userData || { name: 'Siswa', level: 'SMA / SMK / MA' },
             mode: 'freestyle',
@@ -469,6 +478,7 @@ const StartScreen: React.FC<StartScreenProps> = ({ onStart, onViewArchiveResult 
             detectedSubjectName: archive.subject,
             importedQuestions: archive.questions,
             archiveId: archive.id,
+            initialDraft: archive.draftState || fallbackDraft,
         });
     };
 
@@ -824,6 +834,25 @@ const StartScreen: React.FC<StartScreenProps> = ({ onStart, onViewArchiveResult 
                                                 ? item.colorIndex
                                                 : idx) % ARCHIVE_CARD_PALETTES.length
                                         ];
+                                    const isUngraded =
+                                        item.finalScore === null || item.finalScore === undefined;
+                                    const savedDraftAnswers =
+                                        item.draftState?.answers ?? item.answers ?? [];
+                                    const answeredCount = item.questions.reduce((acc, _q, qIdx) => {
+                                        const val = savedDraftAnswers[qIdx];
+                                        return (
+                                            acc +
+                                            (val !== null &&
+                                            val !== undefined &&
+                                            String(val).trim() !== ''
+                                                ? 1
+                                                : 0)
+                                        );
+                                    }, 0);
+                                    const remainingCount = Math.max(
+                                        0,
+                                        item.questions.length - answeredCount
+                                    );
 
                                     return (
                                         <article
@@ -852,7 +881,9 @@ const StartScreen: React.FC<StartScreenProps> = ({ onStart, onViewArchiveResult 
                                                     {item.subject}
                                                 </h2>
                                                 <p className="mt-1.5 text-sm font-semibold tabular-nums text-[#637545] dark:text-[#8BBB92]">
-                                                    Nilai {item.finalScore}
+                                                    {isUngraded
+                                                        ? `Sisa ${remainingCount} soal belum dikerjakan`
+                                                        : `Nilai ${item.finalScore}`}
                                                 </p>
                                             </div>
 
@@ -860,18 +891,19 @@ const StartScreen: React.FC<StartScreenProps> = ({ onStart, onViewArchiveResult 
                                                 <button
                                                     type="button"
                                                     onClick={() => handleRetakeArchive(item)}
-                                                    title="Kerjakan Ulang"
-                                                    aria-label={`Kerjakan ulang ${item.subject}`}
+                                                    title={isUngraded ? 'Lanjutkan Mengerjakan' : 'Kerjakan Ulang'}
+                                                    aria-label={`${isUngraded ? 'Lanjutkan' : 'Kerjakan ulang'} ${item.subject}`}
                                                     className="w-10 h-10 rounded-full bg-[#EBEBD8]/90 dark:bg-[#092328]/85 hover:bg-[#455230] hover:text-[#EBEBD8] dark:hover:bg-[#2A835F] dark:hover:text-[#EAF5EC] text-[#455230] dark:text-[#8BBB92] flex items-center justify-center shadow-sm transition-colors cursor-pointer"
                                                 >
                                                     <Play className="w-4 h-4 fill-current" />
                                                 </button>
                                                 <button
                                                     type="button"
+                                                    disabled={isUngraded}
                                                     onClick={() => onViewArchiveResult(item)}
-                                                    title="Lihat Hasil"
+                                                    title={isUngraded ? 'Belum dinilai' : 'Lihat Hasil'}
                                                     aria-label={`Lihat hasil ${item.subject}`}
-                                                    className="w-10 h-10 rounded-full bg-[#EBEBD8]/90 dark:bg-[#092328]/85 hover:bg-[#637545] hover:text-[#EBEBD8] dark:hover:bg-[#8BBB92] dark:hover:text-[#092328] text-[#455230] dark:text-[#8BBB92] flex items-center justify-center shadow-sm transition-colors cursor-pointer"
+                                                    className="w-10 h-10 rounded-full bg-[#EBEBD8]/90 dark:bg-[#092328]/85 hover:bg-[#637545] hover:text-[#EBEBD8] dark:hover:bg-[#8BBB92] dark:hover:text-[#092328] text-[#455230] dark:text-[#8BBB92] flex items-center justify-center shadow-sm transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-[#EBEBD8]/90 disabled:hover:text-[#455230] dark:disabled:hover:bg-[#092328]/85 dark:disabled:hover:text-[#8BBB92]"
                                                 >
                                                     <BarChart3 className="w-4 h-4" />
                                                 </button>
