@@ -49,19 +49,21 @@ declare global {
 interface CbtScreenProps {
     questions: Question[];
     onFinish: (answers: (string | null)[], timers: number[]) => void;
+    onExit?: () => void;
     mode: 'freestyle';
     time: number;
     userData: UserData | null;
     startData?: Partial<StartData> | null;
 }
 
-const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, userData, startData }) => {
+const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, onExit, mode, time, userData, startData }) => {
     const { language, t } = useLanguage();
     const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
     const [userAnswers, setUserAnswers] = useState<(string | null)[]>([]);
     const [isSidenavOpen, setIsSidenavOpen] = useState(false);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
+    const [isExitConfirmModalOpen, setIsExitConfirmModalOpen] = useState(false);
     const [isLatexModalOpen, setIsLatexModalOpen] = useState(false);
     const [subjectInput, setSubjectInput] = useState('');
     const [isPaused, setIsPaused] = useState(false);
@@ -1049,6 +1051,7 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
             <SideNav
                 isOpen={isSidenavOpen}
                 onClose={() => setIsSidenavOpen(false)}
+                onExit={onExit ? () => setIsExitConfirmModalOpen(true) : undefined}
                 questionCount={questions.length}
                 navStatuses={questions.map((_, i) => {
                     if (doubtAnswers[i]) return NavStatus.Doubt;
@@ -1097,6 +1100,22 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                 title={t.finishConfirmTitle}
                 message={t.finishConfirmMessage}
             />
+
+            {onExit && (
+                <ConfirmationModal
+                    isOpen={isExitConfirmModalOpen}
+                    onClose={() => setIsExitConfirmModalOpen(false)}
+                    onConfirm={() => {
+                        setIsExitConfirmModalOpen(false);
+                        setIsSidenavOpen(false);
+                        onExit();
+                    }}
+                    title={t.exitConfirmTitle}
+                    message={t.exitConfirmMessage}
+                    confirmLabel={t.confirmExitButton}
+                    isDestructive
+                />
+            )}
 
             {isLatexModalOpen && (
                 <div className="fixed inset-0 bg-[#092328]/55 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fade-in">

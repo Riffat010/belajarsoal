@@ -116,6 +116,10 @@ export interface TranslationDictionary {
     navAnswered: string;
     navFlagged: string;
     navUnanswered: string;
+    exitExamButton: string;
+    exitConfirmTitle: string;
+    exitConfirmMessage: string;
+    confirmExitButton: string;
 
     // Results Screen
     reportBadge: string;
@@ -271,6 +275,10 @@ export const translations: Record<Language, TranslationDictionary> = {
         navAnswered: "Sudah",
         navFlagged: "Ragu",
         navUnanswered: "Belum",
+        exitExamButton: "Keluar ke Beranda",
+        exitConfirmTitle: "Konfirmasi Keluar CBT",
+        exitConfirmMessage: "Apakah Anda yakin ingin keluar dari sesi CBT dan kembali ke dashboard beranda? Jawaban yang belum dikumpulkan tidak akan disimpan.",
+        confirmExitButton: "Ya, Keluar",
 
         reportBadge: "Laporan CBT",
         completedOn: (dateStr) => `• Selesai pada ${dateStr}`,
@@ -423,6 +431,10 @@ export const translations: Record<Language, TranslationDictionary> = {
         navAnswered: "Answered",
         navFlagged: "Flagged",
         navUnanswered: "Unanswered",
+        exitExamButton: "Exit to Dashboard",
+        exitConfirmTitle: "Confirm Exit CBT",
+        exitConfirmMessage: "Are you sure you want to exit this CBT session and return to the dashboard? Unsubmitted answers will not be saved.",
+        confirmExitButton: "Yes, Exit",
 
         reportBadge: "CBT Report",
         completedOn: (dateStr) => `• Completed on ${dateStr}`,

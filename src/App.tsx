@@ -144,6 +144,7 @@ const App: React.FC = () => {
                     <CbtScreen
                         questions={questions}
                         onFinish={handleFinishTest}
+                        onExit={handleRetake}
                         mode={testSettings.mode}
                         time={testSettings.time}
                         userData={userData}

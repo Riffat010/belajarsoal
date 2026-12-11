@@ -1,16 +1,18 @@
 import React from 'react';
+import { DoorOpen } from 'lucide-react';
 import { NavStatus } from '../types';
 import { useLanguage } from '../contexts/LanguageContext';
 
 interface SideNavProps {
     isOpen: boolean;
     onClose: () => void;
+    onExit?: () => void;
     questionCount: number;
     navStatuses: NavStatus[];
     onNavigate: (index: number) => void;
 }
 
-const SideNav: React.FC<SideNavProps> = ({ isOpen, onClose, questionCount, navStatuses, onNavigate }) => {
+const SideNav: React.FC<SideNavProps> = ({ isOpen, onClose, onExit, questionCount, navStatuses, onNavigate }) => {
     const { t } = useLanguage();
 
     const getStatusClasses = (status: NavStatus): string => {
@@ -39,14 +41,28 @@ const SideNav: React.FC<SideNavProps> = ({ isOpen, onClose, questionCount, navSt
             >
                 <div className="flex justify-between items-center mb-6 pb-3 flex-shrink-0">
                     <h3 className="font-bold text-lg text-[#455230] dark:text-[#EAF5EC]">{t.navTitle}</h3>
-                    <button
-                        onClick={onClose}
-                        className="p-2 rounded-full bg-[#E5E7D3] hover:bg-[#9BA685]/40 text-[#455230] dark:bg-[#092328]/70 dark:hover:bg-[#2A835F]/40 dark:text-[#8BBB92] transition-colors cursor-pointer"
-                    >
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
-                        </svg>
-                    </button>
+                    <div className="flex items-center gap-2">
+                        {onExit && (
+                            <button
+                                type="button"
+                                onClick={onExit}
+                                title={t.exitExamButton}
+                                aria-label={t.exitExamButton}
+                                className="p-2 rounded-full bg-rose-100/80 hover:bg-rose-200 text-rose-700 dark:bg-rose-950/50 dark:hover:bg-rose-900/70 dark:text-rose-300 transition-colors cursor-pointer"
+                            >
+                                <DoorOpen className="h-5 w-5" />
+                            </button>
+                        )}
+                        <button
+                            type="button"
+                            onClick={onClose}
+                            className="p-2 rounded-full bg-[#E5E7D3] hover:bg-[#9BA685]/40 text-[#455230] dark:bg-[#092328]/70 dark:hover:bg-[#2A835F]/40 dark:text-[#8BBB92] transition-colors cursor-pointer"
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                        </button>
+                    </div>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between text-xs font-semibold text-[#637545] dark:text-[#8BBB92] mb-5 px-1 gap-2 flex-shrink-0">
