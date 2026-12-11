@@ -523,9 +523,9 @@ const StartScreen: React.FC<StartScreenProps> = ({
     ];
 
     return (
-        <div className="min-h-screen w-full flex bg-[#EBEBD8] dark:bg-[#092328] text-[#455230] dark:text-[#EAF5EC] font-times transition-colors duration-300">
+        <div className="min-h-screen w-full flex bg-[#EBEBD8] dark:bg-[#161A11] text-[#455230] dark:text-[#D6DEC5] font-times transition-colors duration-300">
             {/* Slim Material You Navigation Rail: Icon-Only at rest, Swipe-Right Button Reveal on Hover */}
-            <aside className="sticky top-0 h-screen w-[76px] shrink-0 z-30 flex flex-col items-center py-6 gap-7 bg-[#E1E3CB] dark:bg-[#12544F] rounded-r-3xl shadow-sm overflow-visible select-none">
+            <aside className="sticky top-0 h-screen w-[76px] shrink-0 z-30 flex flex-col items-center py-6 gap-7 bg-[#E1E3CB] dark:bg-[#252D1C] rounded-r-3xl shadow-sm overflow-visible select-none">
                 <img
                     src="/assets/OtakPNG.png"
                     alt="Belajar Soal"
@@ -551,14 +551,14 @@ const StartScreen: React.FC<StartScreenProps> = ({
                                     setActiveView(item.id);
                                 }}
                                 aria-label={item.label}
-                                className={`sidebar-rail-btn group relative w-12 h-12 rounded-2xl flex items-center justify-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#637545] dark:focus-visible:ring-[#8BBB92] ${
+                                className={`sidebar-rail-btn group relative w-12 h-12 rounded-2xl flex items-center justify-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#637545] dark:focus-visible:ring-[#7B8E5C] ${
                                     isActive
-                                        ? 'bg-[#455230] text-[#EBEBD8] dark:bg-[#2A835F] dark:text-[#EAF5EC] shadow-md'
-                                        : 'text-[#455230] dark:text-[#8BBB92] hover:bg-[#637545] hover:text-[#EBEBD8] dark:hover:bg-[#2A835F] dark:hover:text-[#EAF5EC]'
+                                        ? 'bg-[#455230] text-[#EBEBD8] dark:bg-[#7B8E5C] dark:text-[#161A11] shadow-md'
+                                        : 'text-[#455230] dark:text-[#D6DEC5]/80 hover:bg-[#637545] hover:text-[#EBEBD8] dark:hover:bg-[#7B8E5C] dark:hover:text-[#161A11]'
                                 }`}
                             >
                                 <Icon className="w-5 h-5 shrink-0 relative z-20" />
-                                <span className="sidebar-swipe-label absolute left-[calc(100%-8px)] top-0 h-12 rounded-r-2xl flex items-center whitespace-nowrap font-bold text-sm shadow-lg bg-[#637545] text-[#EBEBD8] dark:bg-[#2A835F] dark:text-[#EAF5EC] z-30">
+                                <span className="sidebar-swipe-label absolute left-[calc(100%-8px)] top-0 h-12 rounded-r-2xl flex items-center whitespace-nowrap font-bold text-sm shadow-lg bg-[#637545] text-[#EBEBD8] dark:bg-[#7B8E5C] dark:text-[#161A11] z-30">
                                     {item.label}
                                 </span>
                             </button>
@@ -571,7 +571,7 @@ const StartScreen: React.FC<StartScreenProps> = ({
             <main className="flex-1 min-w-0 flex flex-col px-6 sm:px-10 py-7 sm:py-9 font-times">
                 {/* Top-Left Brand Title in Great Vibes */}
                 <header className="flex items-center mb-8">
-                    <h1 className="font-great-vibes text-5xl sm:text-6xl leading-none text-[#455230] dark:text-[#8BBB92] tracking-normal select-none">
+                    <h1 className="font-great-vibes text-5xl sm:text-6xl leading-none text-[#455230] dark:text-[#D6DEC5] tracking-normal select-none">
                         Belajar Soal
                     </h1>
                 </header>
@@ -583,19 +583,19 @@ const StartScreen: React.FC<StartScreenProps> = ({
                         className="flex-1 flex flex-col max-w-4xl w-full dashboard-panel-enter"
                         aria-label="Input JSON Soal"
                     >
-                        <div className="relative overflow-hidden rounded-[32px] bg-[#F4F4E6] dark:bg-[#12544F] shadow-[0_10px_36px_rgba(69,82,48,0.07)] dark:shadow-[0_12px_38px_rgba(0,0,0,0.28)] p-6 sm:p-9 flex flex-col gap-6">
+                        <div className="relative overflow-hidden rounded-[32px] bg-[#F4F4E6] dark:bg-[#252D1C] shadow-[0_10px_36px_rgba(69,82,48,0.07)] dark:shadow-[0_12px_38px_rgba(0,0,0,0.34)] p-6 sm:p-9 flex flex-col gap-6">
                             <div
                                 aria-hidden="true"
                                 className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2"
                                 style={{
                                     background: isDark
-                                        ? 'linear-gradient(to top, rgba(42, 131, 95, 0.16) 0%, rgba(42, 131, 95, 0.05) 45%, rgba(0, 0, 0, 0) 100%)'
+                                        ? 'linear-gradient(to top, rgba(123, 142, 92, 0.16) 0%, rgba(123, 142, 92, 0.05) 45%, rgba(0, 0, 0, 0) 100%)'
                                         : 'linear-gradient(to top, rgba(155, 166, 133, 0.2) 0%, rgba(155, 166, 133, 0.06) 45%, rgba(255, 255, 255, 0) 100%)',
                                 }}
                             />
 
                             <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
-                                <h2 className="text-2xl sm:text-[26px] font-bold text-[#455230] dark:text-[#EAF5EC]">
+                                <h2 className="text-2xl sm:text-[26px] font-bold text-[#455230] dark:text-[#D6DEC5]">
                                     Input JSON Soal
                                 </h2>
 
@@ -607,16 +607,16 @@ const StartScreen: React.FC<StartScreenProps> = ({
                                     onClick={() => setUseDesmos((prev) => !prev)}
                                     className={`inline-flex items-center gap-3 px-4 py-2 rounded-full text-sm font-bold transition-all cursor-pointer disabled:opacity-50 ${
                                         useDesmos
-                                            ? 'bg-[#637545] text-[#EBEBD8] dark:bg-[#2A835F] dark:text-[#EAF5EC] shadow-sm'
-                                            : 'bg-[#E5E7D3] text-[#455230] hover:bg-[#D8DEC2] dark:bg-[#092328]/65 dark:text-[#8BBB92] dark:hover:bg-[#092328]'
+                                            ? 'bg-[#637545] text-[#EBEBD8] dark:bg-[#7B8E5C] dark:text-[#161A11] shadow-sm'
+                                            : 'bg-[#E5E7D3] text-[#455230] hover:bg-[#D8DEC2] dark:bg-[#161A11]/75 dark:text-[#D6DEC5]/80 dark:hover:bg-[#161A11]'
                                     }`}
                                 >
                                     <span>Desmos</span>
                                     <span
                                         className={`w-8 h-5 rounded-full p-0.5 flex items-center transition-colors ${
                                             useDesmos
-                                                ? 'bg-[#EBEBD8]/30 justify-end'
-                                                : 'bg-[#9BA685]/45 dark:bg-[#12544F] justify-start'
+                                                ? 'bg-[#EBEBD8]/30 dark:bg-[#161A11]/25 justify-end'
+                                                : 'bg-[#9BA685]/45 dark:bg-[#252D1C] justify-start'
                                         }`}
                                     >
                                         <span className="w-3.5 h-3.5 rounded-full bg-current shadow-sm" />
@@ -627,7 +627,7 @@ const StartScreen: React.FC<StartScreenProps> = ({
                             <div className="relative z-10 flex flex-col gap-3">
                                 <label
                                     htmlFor="json-input-textarea"
-                                    className="text-base font-medium text-[#637545] dark:text-[#8BBB92]"
+                                    className="text-base font-medium text-[#637545] dark:text-[#D6DEC5]/85"
                                 >
                                     Tempel format JSON soal (pilihan ganda / esai):
                                 </label>
@@ -642,7 +642,7 @@ const StartScreen: React.FC<StartScreenProps> = ({
                                     rows={12}
                                     spellCheck={false}
                                     disabled={isImportingJson}
-                                    className="w-full px-5 py-4 rounded-[24px] border-0 bg-[#E5E7D3]/70 dark:bg-[#092328]/65 text-[#455230] dark:text-[#EAF5EC] placeholder-[#637545]/50 dark:placeholder-[#8BBB92]/40 font-times text-sm sm:text-base leading-relaxed shadow-inner focus:outline-none focus:ring-2 focus:ring-[#637545]/45 dark:focus:ring-[#8BBB92]/50 transition-all disabled:opacity-50"
+                                    className="w-full px-5 py-4 rounded-[24px] border-0 bg-[#E5E7D3]/70 dark:bg-[#161A11]/75 text-[#455230] dark:text-[#D6DEC5] placeholder-[#637545]/50 dark:placeholder-[#D6DEC5]/35 font-times text-sm sm:text-base leading-relaxed shadow-inner focus:outline-none focus:ring-2 focus:ring-[#637545]/45 dark:focus:ring-[#7B8E5C]/60 transition-all disabled:opacity-50"
                                 />
 
                                 {jsonInputError && (
@@ -658,7 +658,7 @@ const StartScreen: React.FC<StartScreenProps> = ({
                                     type="button"
                                     disabled={isImportingJson || !jsonInputText.trim()}
                                     onClick={handleImportJsonToCbt}
-                                    className="inline-flex items-center gap-2.5 px-8 py-3.5 rounded-full bg-[#455230] hover:bg-[#637545] disabled:bg-[#9BA685]/45 dark:bg-[#2A835F] dark:hover:bg-[#8BBB92] dark:hover:text-[#092328] dark:disabled:bg-[#092328]/50 dark:disabled:text-[#8BBB92]/45 text-[#EBEBD8] text-sm font-bold shadow-sm transition-all cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
+                                    className="inline-flex items-center gap-2.5 px-8 py-3.5 rounded-full bg-[#455230] hover:bg-[#637545] disabled:bg-[#9BA685]/45 dark:bg-[#7B8E5C] dark:hover:bg-[#D6DEC5] dark:hover:text-[#161A11] dark:disabled:bg-[#161A11]/55 dark:disabled:text-[#D6DEC5]/40 text-[#EBEBD8] dark:text-[#161A11] text-sm font-bold shadow-sm transition-all cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
                                 >
                                     <Play className="w-4 h-4 fill-current" />
                                     <span>{isImportingJson ? 'Memproses...' : 'Masuk ke CBT'}</span>
@@ -677,7 +677,7 @@ const StartScreen: React.FC<StartScreenProps> = ({
                     >
                         {!openedBook && (
                             <div className="flex flex-wrap items-center justify-between gap-3">
-                                <h2 className="text-2xl font-bold text-[#455230] dark:text-[#EAF5EC]">Area Buku</h2>
+                                <h2 className="text-2xl font-bold text-[#455230] dark:text-[#D6DEC5]">Area Buku</h2>
                                 <div>
                                     <input
                                         ref={bookFileInputRef}
@@ -690,7 +690,7 @@ const StartScreen: React.FC<StartScreenProps> = ({
                                     />
                                     <label
                                         htmlFor="area-buku-upload"
-                                        className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#455230] hover:bg-[#637545] dark:bg-[#2A835F] dark:hover:bg-[#8BBB92] dark:hover:text-[#092328] text-[#EBEBD8] text-sm font-bold shadow-sm transition-all cursor-pointer whitespace-nowrap"
+                                        className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#455230] hover:bg-[#637545] dark:bg-[#7B8E5C] dark:hover:bg-[#D6DEC5] dark:hover:text-[#161A11] text-[#EBEBD8] dark:text-[#161A11] text-sm font-bold shadow-sm transition-all cursor-pointer whitespace-nowrap"
                                     >
                                         <Upload className="w-4 h-4" />
                                         <span>Upload PDF / MD</span>
@@ -708,26 +708,26 @@ const StartScreen: React.FC<StartScreenProps> = ({
 
                         {isLoadingBooks ? (
                             <div className="flex-1 flex items-center justify-center py-20">
-                                <div className="w-7 h-7 border-2 border-[#9BA685] border-t-[#455230] dark:border-[#12544F] dark:border-t-[#8BBB92] rounded-full animate-spin" />
+                                <div className="w-7 h-7 border-2 border-[#9BA685] border-t-[#455230] dark:border-[#252D1C] dark:border-t-[#7B8E5C] rounded-full animate-spin" />
                             </div>
                         ) : openedBook ? (
-                            <div className="flex-1 rounded-[30px] bg-[#F4F4E6] dark:bg-[#12544F] shadow-[0_8px_32px_rgba(69,82,48,0.08)] dark:shadow-[0_10px_36px_rgba(0,0,0,0.28)] overflow-hidden flex flex-col min-h-[75vh]">
-                                <div className="px-6 py-4 bg-[#E5E7D3]/75 dark:bg-[#092328]/50 flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex-1 rounded-[30px] bg-[#F4F4E6] dark:bg-[#252D1C] shadow-[0_8px_32px_rgba(69,82,48,0.08)] dark:shadow-[0_10px_36px_rgba(0,0,0,0.34)] overflow-hidden flex flex-col min-h-[75vh]">
+                                <div className="px-6 py-4 bg-[#E5E7D3]/75 dark:bg-[#161A11]/60 flex flex-wrap items-center justify-between gap-3">
                                     <div className="flex items-center gap-3 min-w-0">
                                         <button
                                             type="button"
                                             onClick={() => setOpenedBookId(null)}
-                                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#EBEBD8] hover:bg-[#9BA685]/40 dark:bg-[#092328] dark:hover:bg-[#2A835F] text-[#455230] dark:text-[#EAF5EC] text-xs font-bold transition-colors cursor-pointer shrink-0"
+                                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#EBEBD8] hover:bg-[#9BA685]/40 dark:bg-[#161A11] dark:hover:bg-[#7B8E5C] dark:hover:text-[#161A11] text-[#455230] dark:text-[#D6DEC5] text-xs font-bold transition-colors cursor-pointer shrink-0"
                                         >
                                             <ArrowLeft className="w-4 h-4" />
                                             <span>Kembali</span>
                                         </button>
-                                        <span className="text-base font-bold text-[#455230] dark:text-[#EAF5EC] truncate">
+                                        <span className="text-base font-bold text-[#455230] dark:text-[#D6DEC5] truncate">
                                             {openedBook.name}
                                         </span>
                                     </div>
                                     <div className="flex items-center gap-3 shrink-0">
-                                        <span className="text-xs font-semibold text-[#637545] dark:text-[#8BBB92]">
+                                        <span className="text-xs font-semibold text-[#637545] dark:text-[#7B8E5C]">
                                             {openedBook.type === 'pdf' ? 'PDF' : 'Markdown'}
                                         </span>
                                         <button
@@ -741,7 +741,7 @@ const StartScreen: React.FC<StartScreenProps> = ({
                                             }
                                             title="Hapus"
                                             aria-label={`Hapus ${openedBook.name}`}
-                                            className="w-9 h-9 rounded-full bg-[#EBEBD8] dark:bg-[#092328] hover:bg-rose-600 hover:text-white dark:hover:bg-rose-500 text-[#455230] dark:text-[#8BBB92] flex items-center justify-center transition-colors cursor-pointer"
+                                            className="w-9 h-9 rounded-full bg-[#EBEBD8] dark:bg-[#161A11] hover:bg-rose-600 hover:text-white dark:hover:bg-rose-500 text-[#455230] dark:text-[#D6DEC5] flex items-center justify-center transition-colors cursor-pointer"
                                         >
                                             <Trash2 className="w-4 h-4" />
                                         </button>
@@ -766,9 +766,9 @@ const StartScreen: React.FC<StartScreenProps> = ({
                                 )}
                             </div>
                         ) : books.length === 0 ? (
-                            <div className="flex-1 flex flex-col items-center justify-center py-24 rounded-3xl bg-[#F4F4E6]/65 dark:bg-[#12544F]/45 text-center px-6">
-                                <BookOpen className="w-12 h-12 text-[#9BA685] dark:text-[#8BBB92]/60 mb-3" />
-                                <p className="text-base font-medium text-[#637545] dark:text-[#8BBB92]">
+                            <div className="flex-1 flex flex-col items-center justify-center py-24 rounded-3xl bg-[#F4F4E6]/65 dark:bg-[#252D1C]/55 text-center px-6">
+                                <BookOpen className="w-12 h-12 text-[#9BA685] dark:text-[#7B8E5C] mb-3" />
+                                <p className="text-base font-medium text-[#637545] dark:text-[#D6DEC5]/80">
                                     Belum ada file PDF atau Markdown di Area Buku.
                                 </p>
                             </div>
@@ -790,7 +790,7 @@ const StartScreen: React.FC<StartScreenProps> = ({
                                                 boxShadow: isDark ? palette.shadowDark : palette.shadowLight,
                                                 borderColor: palette.accentBorder,
                                             }}
-                                            className="relative overflow-hidden text-left rounded-3xl border bg-[#F4F4E6]/95 dark:bg-[#12544F]/95 backdrop-blur-sm min-h-[196px] p-6 flex flex-col justify-between transition-transform duration-200 hover:-translate-y-1 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#637545] dark:focus-visible:ring-[#8BBB92]"
+                                            className="relative overflow-hidden text-left rounded-3xl border bg-[#F4F4E6]/95 dark:bg-[#252D1C]/95 backdrop-blur-sm min-h-[196px] p-6 flex flex-col justify-between transition-transform duration-200 hover:-translate-y-1 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#637545] dark:focus-visible:ring-[#7B8E5C]"
                                         >
                                             <div
                                                 aria-hidden="true"
@@ -802,7 +802,7 @@ const StartScreen: React.FC<StartScreenProps> = ({
 
                                             <div className="relative z-10 min-w-0">
                                                 <h3
-                                                    className="text-lg font-bold text-[#455230] dark:text-[#EAF5EC] leading-snug line-clamp-3 break-words"
+                                                    className="text-lg font-bold text-[#455230] dark:text-[#D6DEC5] leading-snug line-clamp-3 break-words"
                                                     title={book.name}
                                                 >
                                                     {book.name}
@@ -810,7 +810,7 @@ const StartScreen: React.FC<StartScreenProps> = ({
                                             </div>
 
                                             <div className="relative z-10 pt-4">
-                                                <p className="text-xs font-bold text-[#637545] dark:text-[#8BBB92]">
+                                                <p className="text-xs font-bold text-[#637545] dark:text-[#7B8E5C]">
                                                     {book.type === 'pdf' ? 'PDF' : 'Markdown'}
                                                 </p>
                                             </div>
@@ -830,9 +830,9 @@ const StartScreen: React.FC<StartScreenProps> = ({
                         aria-label="Arsip BelajarSoal"
                     >
                         {archives.length === 0 ? (
-                            <div className="flex-1 flex flex-col items-center justify-center py-24 text-center rounded-3xl bg-[#F4F4E6]/50 dark:bg-[#12544F]/35">
-                                <Folder className="w-12 h-12 text-[#9BA685] dark:text-[#8BBB92]/55 mb-3" />
-                                <p className="text-base font-medium text-[#637545] dark:text-[#8BBB92]">
+                            <div className="flex-1 flex flex-col items-center justify-center py-24 text-center rounded-3xl bg-[#F4F4E6]/50 dark:bg-[#252D1C]/45">
+                                <Folder className="w-12 h-12 text-[#9BA685] dark:text-[#7B8E5C] mb-3" />
+                                <p className="text-base font-medium text-[#637545] dark:text-[#D6DEC5]/80">
                                     Arsip BelajarSoal masih kosong.
                                 </p>
                             </div>
@@ -876,7 +876,7 @@ const StartScreen: React.FC<StartScreenProps> = ({
                                                 boxShadow: isDark ? palette.shadowDark : palette.shadowLight,
                                                 borderColor: palette.accentBorder,
                                             }}
-                                            className="relative overflow-hidden rounded-3xl border bg-[#F4F4E6]/95 dark:bg-[#12544F]/95 backdrop-blur-sm min-h-[196px] p-6 flex flex-col justify-between transition-transform duration-200 hover:-translate-y-1"
+                                            className="relative overflow-hidden rounded-3xl border bg-[#F4F4E6]/95 dark:bg-[#252D1C]/95 backdrop-blur-sm min-h-[196px] p-6 flex flex-col justify-between transition-transform duration-200 hover:-translate-y-1"
                                         >
                                             {/* Linear gradient from bottom (0%) to half card height (50%) fading to transparent */}
                                             <div
@@ -889,12 +889,12 @@ const StartScreen: React.FC<StartScreenProps> = ({
 
                                             <div className="relative z-10 min-w-0">
                                                 <h2
-                                                    className="text-lg font-bold text-[#455230] dark:text-[#EAF5EC] leading-snug line-clamp-2 break-words"
+                                                    className="text-lg font-bold text-[#455230] dark:text-[#D6DEC5] leading-snug line-clamp-2 break-words"
                                                     title={item.subject}
                                                 >
                                                     {item.subject}
                                                 </h2>
-                                                <p className="mt-1.5 text-sm font-semibold tabular-nums text-[#637545] dark:text-[#8BBB92]">
+                                                <p className="mt-1.5 text-sm font-semibold tabular-nums text-[#637545] dark:text-[#D6DEC5]/80">
                                                     {isUngraded
                                                         ? `Sisa ${remainingCount} soal belum dikerjakan`
                                                         : `Nilai ${item.finalScore}`}
@@ -907,7 +907,7 @@ const StartScreen: React.FC<StartScreenProps> = ({
                                                     onClick={() => handleRetakeArchive(item)}
                                                     title={isUngraded ? 'Lanjutkan Mengerjakan' : 'Kerjakan Ulang'}
                                                     aria-label={`${isUngraded ? 'Lanjutkan' : 'Kerjakan ulang'} ${item.subject}`}
-                                                    className="w-10 h-10 rounded-full bg-[#EBEBD8]/90 dark:bg-[#092328]/85 hover:bg-[#455230] hover:text-[#EBEBD8] dark:hover:bg-[#2A835F] dark:hover:text-[#EAF5EC] text-[#455230] dark:text-[#8BBB92] flex items-center justify-center shadow-sm transition-colors cursor-pointer"
+                                                    className="w-10 h-10 rounded-full bg-[#EBEBD8]/90 dark:bg-[#161A11]/85 hover:bg-[#455230] hover:text-[#EBEBD8] dark:hover:bg-[#7B8E5C] dark:hover:text-[#161A11] text-[#455230] dark:text-[#D6DEC5] flex items-center justify-center shadow-sm transition-colors cursor-pointer"
                                                 >
                                                     <Play className="w-4 h-4 fill-current" />
                                                 </button>
@@ -917,7 +917,7 @@ const StartScreen: React.FC<StartScreenProps> = ({
                                                     onClick={() => onViewArchiveResult(item)}
                                                     title={isUngraded ? 'Belum dinilai' : 'Lihat Hasil'}
                                                     aria-label={`Lihat hasil ${item.subject}`}
-                                                    className="w-10 h-10 rounded-full bg-[#EBEBD8]/90 dark:bg-[#092328]/85 hover:bg-[#637545] hover:text-[#EBEBD8] dark:hover:bg-[#8BBB92] dark:hover:text-[#092328] text-[#455230] dark:text-[#8BBB92] flex items-center justify-center shadow-sm transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-[#EBEBD8]/90 disabled:hover:text-[#455230] dark:disabled:hover:bg-[#092328]/85 dark:disabled:hover:text-[#8BBB92]"
+                                                    className="w-10 h-10 rounded-full bg-[#EBEBD8]/90 dark:bg-[#161A11]/85 hover:bg-[#637545] hover:text-[#EBEBD8] dark:hover:bg-[#D6DEC5] dark:hover:text-[#161A11] text-[#455230] dark:text-[#D6DEC5] flex items-center justify-center shadow-sm transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-[#EBEBD8]/90 disabled:hover:text-[#455230] dark:disabled:hover:bg-[#161A11]/85 dark:disabled:hover:text-[#D6DEC5]"
                                                 >
                                                     <BarChart3 className="w-4 h-4" />
                                                 </button>
@@ -932,7 +932,7 @@ const StartScreen: React.FC<StartScreenProps> = ({
                                                     }
                                                     title="Hapus"
                                                     aria-label={`Hapus ${item.subject}`}
-                                                    className="w-10 h-10 rounded-full bg-[#EBEBD8]/90 dark:bg-[#092328]/85 hover:bg-rose-600 hover:text-white dark:hover:bg-rose-500 text-[#455230] dark:text-[#8BBB92] flex items-center justify-center shadow-sm transition-colors cursor-pointer"
+                                                    className="w-10 h-10 rounded-full bg-[#EBEBD8]/90 dark:bg-[#161A11]/85 hover:bg-rose-600 hover:text-white dark:hover:bg-rose-500 text-[#455230] dark:text-[#D6DEC5] flex items-center justify-center shadow-sm transition-colors cursor-pointer"
                                                 >
                                                     <Trash2 className="w-4 h-4" />
                                                 </button>

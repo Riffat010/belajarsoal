@@ -31,30 +31,30 @@ const Loader: React.FC<LoaderProps> = ({ message, progress }) => {
     }, [message, language]);
 
     return (
-        <div className="relative flex flex-col items-center justify-center min-h-screen text-center no-copy font-sans bg-white dark:bg-slate-900 p-6 px-10">
+        <div className="relative flex flex-col items-center justify-center min-h-screen text-center no-copy font-sans bg-[#EBEBD8] dark:bg-[#161A11] p-6 px-10">
             <div className="fixed top-4 right-4 z-50">
                 <LanguageToggle />
             </div>
 
             {/* Spinner */}
-            <div className="w-16 h-16 animate-spin rounded-full border-4 border-solid border-slate-200 dark:border-slate-600 border-t-blue-600 dark:border-t-blue-400 mb-6"></div>
+            <div className="w-16 h-16 animate-spin rounded-full border-4 border-solid border-[#E5E7D3] dark:border-[#252D1C] border-t-[#637545] dark:border-t-[#7B8E5C] mb-6"></div>
             
             {/* Message Display */}
-            <h2 className="text-xl font-bold text-slate-800 dark:text-white mb-4 animate-pulse">
+            <h2 className="text-xl font-bold text-[#455230] dark:text-[#D6DEC5] mb-4 animate-pulse">
                 {dynamicMessage || t.loadingText}
             </h2>
 
             {showWaitWarning && (
-                <div className="bg-yellow-50 dark:bg-yellow-900/20 text-yellow-800 dark:text-yellow-200 p-3 rounded-lg text-sm max-w-xs mx-auto mb-4 border border-yellow-200 dark:border-yellow-700">
+                <div className="bg-amber-50 dark:bg-[#252D1C] text-amber-800 dark:text-[#D6DEC5] p-3 rounded-2xl text-sm max-w-xs mx-auto mb-4">
                     <p>{t.thinkingAiNotice}</p>
                 </div>
             )}
             
             {/* Progress Bar */}
             {progress !== null && progress !== undefined && (
-                <div className="w-full max-w-md mt-6 bg-gray-100 dark:bg-slate-700 rounded-full h-2 overflow-hidden shadow-inner">
+                <div className="w-full max-w-md mt-6 bg-[#E5E7D3] dark:bg-[#252D1C] rounded-full h-2 overflow-hidden shadow-inner">
                     <div 
-                        className="bg-blue-600 dark:bg-blue-400 h-2 rounded-full transition-all duration-500 ease-out shadow-[0_0_10px_rgba(37,99,235,0.5)]" 
+                        className="bg-[#637545] dark:bg-[#7B8E5C] h-2 rounded-full transition-all duration-500 ease-out" 
                         style={{ width: `${progress}%` }}
                     ></div>
                 </div>

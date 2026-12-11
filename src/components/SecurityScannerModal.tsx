@@ -603,30 +603,30 @@ export const SecurityScannerModal: React.FC<SecurityScannerModalProps> = ({
 
     return (
         <div 
-            className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4 animate-fade-in"
+            className="fixed inset-0 bg-[#161A11]/80 backdrop-blur-md z-50 flex items-center justify-center p-4 animate-fade-in"
             role="dialog"
             aria-modal="true"
         >
-            <div className="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl max-w-md w-full overflow-hidden flex flex-col">
+            <div className="relative bg-[#F4F4E6] dark:bg-[#252D1C] rounded-[28px] shadow-2xl max-w-md w-full overflow-hidden flex flex-col">
                 
                 {/* Header */}
-                <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800/80">
+                <div className="flex items-center justify-between px-6 py-4 border-b border-[#D8DFC0] dark:border-[#7B8E5C]/25">
                     <div className="flex items-center gap-2.5">
-                        <div className="w-10 h-10 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center border border-indigo-100 dark:border-indigo-900/50">
+                        <div className="w-10 h-10 rounded-2xl bg-[#E5E7D3] dark:bg-[#161A11]/70 text-[#637545] dark:text-[#7B8E5C] flex items-center justify-center">
                             <Lock className="w-5 h-5" />
                         </div>
                         <div>
-                            <h3 className="font-bold text-slate-900 dark:text-white text-base leading-tight">
+                            <h3 className="font-bold text-[#455230] dark:text-[#D6DEC5] text-base leading-tight">
                                 {t.securityScanTitle}
                             </h3>
-                            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                            <p className="text-xs text-[#637545] dark:text-[#D6DEC5]/75 mt-0.5">
                                 Pemindai Data Matrix & QR Code (Otomatis)
                             </p>
                         </div>
                     </div>
                     <button 
                         onClick={handleCloseModal}
-                        className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                        className="text-[#637545] hover:text-[#455230] dark:text-[#D6DEC5]/75 dark:hover:text-[#D6DEC5] p-2 rounded-full hover:bg-[#E5E7D3] dark:hover:bg-[#161A11]/60 transition-colors cursor-pointer"
                         title={t.securityScanClose}
                     >
                         <X className="w-5 h-5" />
@@ -635,12 +635,12 @@ export const SecurityScannerModal: React.FC<SecurityScannerModalProps> = ({
 
                 {/* Body / Camera Viewport */}
                 <div className="p-6 flex flex-col items-center">
-                    <p className="text-xs text-slate-600 dark:text-slate-300 text-center mb-4 leading-relaxed">
+                    <p className="text-xs text-[#637545] dark:text-[#D6DEC5]/85 text-center mb-4 leading-relaxed">
                         Arahkan kamera ke Barcode Data Matrix atau QR Code Anda. Kamera akan memindai secara instan dan langsung mati otomatis setelah terdeteksi.
                     </p>
 
                     {/* Scanner Frame */}
-                    <div className="relative w-full aspect-square max-w-[280px] rounded-2xl overflow-hidden bg-slate-950 border-2 border-slate-800 shadow-inner flex items-center justify-center">
+                    <div className="relative w-full aspect-square max-w-[280px] rounded-2xl overflow-hidden bg-[#161A11] border-2 border-[#7B8E5C]/35 shadow-inner flex items-center justify-center">
                         <video 
                             ref={videoRef} 
                             className="w-full h-full object-cover"
@@ -654,43 +654,43 @@ export const SecurityScannerModal: React.FC<SecurityScannerModalProps> = ({
                             {/* Scanning Reticle Box */}
                             <div className={`w-48 h-48 border-2 rounded-xl transition-all duration-200 relative flex items-center justify-center ${
                                 status === 'success' 
-                                    ? 'border-emerald-500 bg-emerald-500/20 shadow-[0_0_40px_rgba(16,185,129,0.5)]' 
+                                    ? 'border-[#7B8E5C] bg-[#7B8E5C]/25 shadow-[0_0_40px_rgba(123,142,92,0.45)]' 
                                     : status === 'error'
                                     ? 'border-red-500 bg-red-500/10'
-                                    : 'border-indigo-400/80 shadow-[0_0_20px_rgba(99,102,241,0.25)]'
+                                    : 'border-[#7B8E5C]/80 shadow-[0_0_20px_rgba(123,142,92,0.25)]'
                             }`}>
                                 {/* Corner Accents */}
-                                <div className="absolute -top-1 -left-1 w-6 h-6 border-t-4 border-l-4 border-indigo-500 rounded-tl-lg"></div>
-                                <div className="absolute -top-1 -right-1 w-6 h-6 border-t-4 border-r-4 border-indigo-500 rounded-tr-lg"></div>
-                                <div className="absolute -bottom-1 -left-1 w-6 h-6 border-b-4 border-l-4 border-indigo-500 rounded-bl-lg"></div>
-                                <div className="absolute -bottom-1 -right-1 w-6 h-6 border-b-4 border-r-4 border-indigo-500 rounded-br-lg"></div>
+                                <div className="absolute -top-1 -left-1 w-6 h-6 border-t-4 border-l-4 border-[#7B8E5C] rounded-tl-lg"></div>
+                                <div className="absolute -top-1 -right-1 w-6 h-6 border-t-4 border-r-4 border-[#7B8E5C] rounded-tr-lg"></div>
+                                <div className="absolute -bottom-1 -left-1 w-6 h-6 border-b-4 border-l-4 border-[#7B8E5C] rounded-bl-lg"></div>
+                                <div className="absolute -bottom-1 -right-1 w-6 h-6 border-b-4 border-r-4 border-[#7B8E5C] rounded-br-lg"></div>
 
                                 {/* Animated Laser Line */}
                                 {isScanning && status === 'idle' && (
-                                    <div className="absolute left-2 right-2 h-0.5 bg-gradient-to-r from-transparent via-cyan-400 to-transparent shadow-[0_0_12px_#22d3ee] animate-bounce"></div>
+                                    <div className="absolute left-2 right-2 h-0.5 bg-gradient-to-r from-transparent via-[#D6DEC5] to-transparent shadow-[0_0_12px_#D6DEC5] animate-bounce"></div>
                                 )}
 
                                 {status === 'verifying' && (
-                                    <div className="flex flex-col items-center gap-2 bg-slate-900/90 p-3 rounded-xl backdrop-blur-sm border border-slate-700 animate-scale-up">
-                                        <div className="w-7 h-7 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
-                                        <span className="text-[11px] text-indigo-300 font-semibold">{t.securityScanVerifying}</span>
+                                    <div className="flex flex-col items-center gap-2 bg-[#252D1C]/90 p-3 rounded-xl backdrop-blur-sm border border-[#7B8E5C]/40 animate-scale-up">
+                                        <div className="w-7 h-7 border-2 border-[#7B8E5C] border-t-transparent rounded-full animate-spin"></div>
+                                        <span className="text-[11px] text-[#D6DEC5] font-semibold">{t.securityScanVerifying}</span>
                                     </div>
                                 )}
 
                                 {status === 'success' && (
-                                    <div className="flex flex-col items-center gap-1.5 bg-emerald-950/90 p-4 rounded-xl backdrop-blur-sm border border-emerald-500 animate-scale-up">
-                                        <CheckCircle2 className="w-9 h-9 text-emerald-400" />
-                                        <span className="text-xs text-emerald-300 font-bold">{t.securityScanSuccess}</span>
-                                        <span className="text-[10px] text-emerald-400/80">Kamera dimatikan</span>
+                                    <div className="flex flex-col items-center gap-1.5 bg-[#252D1C]/90 p-4 rounded-xl backdrop-blur-sm border border-[#7B8E5C] animate-scale-up">
+                                        <CheckCircle2 className="w-9 h-9 text-[#7B8E5C]" />
+                                        <span className="text-xs text-[#D6DEC5] font-bold">{t.securityScanSuccess}</span>
+                                        <span className="text-[10px] text-[#D6DEC5]/80">Kamera dimatikan</span>
                                     </div>
                                 )}
                             </div>
                         </div>
 
                         {/* Scanner Status Badge */}
-                        <div className="absolute top-3 left-3 bg-slate-900/80 backdrop-blur-sm px-2.5 py-1 rounded-full border border-slate-700 flex items-center gap-1.5 pointer-events-none">
-                            <span className={`w-2 h-2 rounded-full ${isScanning ? 'bg-emerald-500 animate-ping' : 'bg-slate-500'}`}></span>
-                            <span className="text-[10px] text-slate-300 font-mono">
+                        <div className="absolute top-3 left-3 bg-[#161A11]/85 backdrop-blur-sm px-2.5 py-1 rounded-full border border-[#7B8E5C]/35 flex items-center gap-1.5 pointer-events-none">
+                            <span className={`w-2 h-2 rounded-full ${isScanning ? 'bg-[#7B8E5C] animate-ping' : 'bg-[#D6DEC5]/40'}`}></span>
+                            <span className="text-[10px] text-[#D6DEC5] font-mono">
                                 {isScanning ? "KAMERA AKTIF" : "KAMERA MATI"}
                             </span>
                         </div>
@@ -703,8 +703,8 @@ export const SecurityScannerModal: React.FC<SecurityScannerModalProps> = ({
                                     type="button"
                                     className={`p-2 rounded-xl backdrop-blur-sm border transition-colors shadow-md cursor-pointer ${
                                         torchOn 
-                                            ? 'bg-amber-400 text-slate-950 border-amber-300' 
-                                            : 'bg-slate-900/80 hover:bg-slate-800 text-slate-200 border-slate-700'
+                                            ? 'bg-amber-400 text-[#161A11] border-amber-300' 
+                                            : 'bg-[#252D1C]/85 hover:bg-[#252D1C] text-[#D6DEC5] border-[#7B8E5C]/35'
                                     }`}
                                     title="Senter Kamera"
                                 >
@@ -716,7 +716,7 @@ export const SecurityScannerModal: React.FC<SecurityScannerModalProps> = ({
                                 <button
                                     onClick={handleSwitchCamera}
                                     type="button"
-                                    className="bg-slate-900/80 hover:bg-slate-800 text-slate-200 p-2 rounded-xl backdrop-blur-sm border border-slate-700 transition-colors shadow-md cursor-pointer"
+                                    className="bg-[#252D1C]/85 hover:bg-[#252D1C] text-[#D6DEC5] p-2 rounded-xl backdrop-blur-sm border border-[#7B8E5C]/35 transition-colors shadow-md cursor-pointer"
                                     title={t.securityScanSwitchCamera}
                                 >
                                     <RefreshCw className="w-4 h-4" />
@@ -736,32 +736,32 @@ export const SecurityScannerModal: React.FC<SecurityScannerModalProps> = ({
                                 <button
                                     type="button"
                                     onClick={() => startScanning()}
-                                    className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline font-semibold cursor-pointer"
+                                    className="text-xs text-[#637545] dark:text-[#7B8E5C] hover:underline font-semibold cursor-pointer"
                                 >
                                     Nyalakan Kamera & Coba Lagi
                                 </button>
                             </div>
                         )}
                         {status === 'success' && (
-                            <div className="flex items-center gap-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-2 rounded-xl border border-emerald-200 dark:border-emerald-900/50 w-full justify-center">
-                                <ShieldCheck className="w-4 h-4 shrink-0" />
+                            <div className="flex items-center gap-2 text-xs font-semibold text-[#455230] dark:text-[#D6DEC5] bg-[#E5E7D3] dark:bg-[#7B8E5C]/25 px-3 py-2 rounded-xl border border-[#7B8E5C]/40 w-full justify-center">
+                                <ShieldCheck className="w-4 h-4 shrink-0 text-[#637545] dark:text-[#7B8E5C]" />
                                 <span>{t.securityScanSuccess}</span>
                             </div>
                         )}
                         {status === 'idle' && (
-                            <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                            <p className="text-[11px] text-[#637545]/80 dark:text-[#D6DEC5]/60">
                                 {t.securityScanInstructions}
                             </p>
                         )}
                         {debugInfo && (
-                            <span className="text-[10px] text-slate-400 font-mono mt-1">
+                            <span className="text-[10px] text-[#637545]/75 dark:text-[#D6DEC5]/60 font-mono mt-1">
                                 {debugInfo}
                             </span>
                         )}
                     </div>
 
                     {/* Action Bar: Upload File Only */}
-                    <div className="w-full pt-3 mt-1 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-center">
+                    <div className="w-full pt-3 mt-1 border-t border-[#D8DFC0] dark:border-[#7B8E5C]/25 flex items-center justify-center">
                         <input 
                             type="file" 
                             ref={fileInputRef} 
@@ -772,7 +772,7 @@ export const SecurityScannerModal: React.FC<SecurityScannerModalProps> = ({
                         <button
                             type="button"
                             onClick={() => fileInputRef.current?.click()}
-                            className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 flex items-center gap-1.5 py-1.5 px-3 rounded-lg hover:bg-indigo-50 dark:hover:bg-slate-800 transition-colors cursor-pointer border border-indigo-200 dark:border-indigo-900/50"
+                            className="text-xs font-semibold text-[#455230] dark:text-[#161A11] bg-[#E5E7D3] hover:bg-[#D8DFC0] dark:bg-[#7B8E5C] dark:hover:bg-[#D6DEC5] flex items-center gap-1.5 py-2 px-4 rounded-full transition-colors cursor-pointer"
                         >
                             <Upload className="w-3.5 h-3.5" />
                             <span>{t.securityScanUploadFile}</span>

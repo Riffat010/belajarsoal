@@ -568,7 +568,7 @@ const App: React.FC = () => {
     };
 
     return (
-        <div className="min-h-screen overflow-x-hidden bg-[#EBEBD8] text-[#455230] dark:bg-[#092328] dark:text-[#EAF5EC]">
+        <div className="min-h-screen overflow-x-hidden bg-[#EBEBD8] text-[#455230] dark:bg-[#161A11] dark:text-[#D6DEC5]">
             <div
                 key={`${view}-${transitionKey}`}
                 className={transitionStage === 'exit' ? 'view-stage-exit' : 'view-stage-enter'}

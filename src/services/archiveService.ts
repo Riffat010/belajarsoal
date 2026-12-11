@@ -34,12 +34,12 @@ export const ARCHIVE_CARD_PALETTES: ArchiveCardPalette[] = [
         accentBorder: 'rgba(96, 165, 250, 0.32)',
     },
     {
-        // Emerald / Forest Green
-        gradientBottom: 'rgba(42, 131, 95, 0.36)',
-        gradientMid: 'rgba(139, 187, 146, 0.16)',
-        shadowLight: '0 14px 28px -10px rgba(42, 131, 95, 0.32)',
-        shadowDark: '0 14px 30px -10px rgba(42, 131, 95, 0.48)',
-        accentBorder: 'rgba(139, 187, 146, 0.35)',
+        // Olive Sage Accent
+        gradientBottom: 'rgba(123, 142, 92, 0.36)',
+        gradientMid: 'rgba(214, 222, 197, 0.16)',
+        shadowLight: '0 14px 28px -10px rgba(99, 117, 69, 0.32)',
+        shadowDark: '0 14px 30px -10px rgba(123, 142, 92, 0.44)',
+        accentBorder: 'rgba(123, 142, 92, 0.35)',
     },
     {
         // Warm Amber / Ochre
@@ -70,7 +70,7 @@ export const ARCHIVE_CARD_PALETTES: ArchiveCardPalette[] = [
         gradientBottom: 'rgba(99, 117, 69, 0.36)',
         gradientMid: 'rgba(155, 166, 133, 0.16)',
         shadowLight: '0 14px 28px -10px rgba(99, 117, 69, 0.32)',
-        shadowDark: '0 14px 30px -10px rgba(139, 187, 146, 0.36)',
+        shadowDark: '0 14px 30px -10px rgba(214, 222, 197, 0.24)',
         accentBorder: 'rgba(155, 166, 133, 0.38)',
     },
 ];

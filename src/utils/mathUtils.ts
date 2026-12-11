@@ -420,23 +420,23 @@ export function renderParsedTableToHtml(parsed: ParsedTableData): string {
         return 'text-center';
     };
 
-    let html = '<div class="w-full overflow-x-auto my-3 flex justify-center"><table class="min-w-[260px] max-w-full border-collapse border border-slate-300 dark:border-slate-600 mx-auto text-xs sm:text-sm rounded-lg overflow-hidden shadow-sm bg-white dark:bg-slate-800">';
+    let html = '<div class="w-full overflow-x-auto my-3 flex justify-center"><table class="min-w-[260px] max-w-full border-collapse border border-slate-300 dark:border-[#7B8E5C]/35 mx-auto text-xs sm:text-sm rounded-lg overflow-hidden shadow-sm bg-white dark:bg-[#252D1C]">';
     if (header.length > 0) {
-        html += '<thead class="bg-slate-100 dark:bg-slate-700/80 border-b-2 border-slate-300 dark:border-slate-600"><tr>';
+        html += '<thead class="bg-slate-100 dark:bg-[#161A11]/85 border-b-2 border-slate-300 dark:border-[#7B8E5C]/45"><tr>';
         header.forEach((c, idx) => {
-            html += `<th class="border border-slate-300 dark:border-slate-600 px-3 py-2 font-bold text-slate-800 dark:text-slate-100 ${getAlignClass(idx)}">${c}</th>`;
+            html += `<th class="border border-slate-300 dark:border-[#7B8E5C]/30 px-3 py-2 font-bold text-slate-800 dark:text-[#D6DEC5] ${getAlignClass(idx)}">${c}</th>`;
         });
         html += '</tr></thead>';
     }
     if (body.length > 0) {
-        html += '<tbody class="divide-y divide-slate-200 dark:divide-slate-700">';
+        html += '<tbody class="divide-y divide-slate-200 dark:divide-[#7B8E5C]/20">';
         body.forEach((r, rIdx) => {
             const bgClass = rIdx % 2 === 1
-                ? 'bg-slate-50/70 dark:bg-slate-900/40'
-                : 'bg-white dark:bg-slate-800';
+                ? 'bg-slate-50/70 dark:bg-[#161A11]/45'
+                : 'bg-white dark:bg-[#252D1C]';
             html += `<tr class="${bgClass}">`;
             r.forEach((c, idx) => {
-                html += `<td class="border border-slate-200 dark:border-slate-700 px-3 py-2 text-slate-700 dark:text-slate-200 ${getAlignClass(idx)}">${c}</td>`;
+                html += `<td class="border border-slate-200 dark:border-[#7B8E5C]/25 px-3 py-2 text-slate-700 dark:text-[#D6DEC5]/90 ${getAlignClass(idx)}">${c}</td>`;
             });
             html += '</tr>';
         });
@@ -532,7 +532,7 @@ export function convertLatexEnvironmentsToHtml(input: string, depth: number = 0)
                 if (langArg) bodyStart = langArg.nextPos;
             }
             const codeBody = rawInner.slice(bodyStart).replace(/^\n/, '').replace(/\n$/, '');
-            out += `<pre class="bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 p-3 rounded-lg overflow-x-auto text-xs sm:text-sm font-mono my-2 whitespace-pre text-left"><code>${escapeHtmlBasic(codeBody)}</code></pre>`;
+            out += `<pre class="bg-slate-100 dark:bg-[#161A11]/80 border border-slate-200 dark:border-[#7B8E5C]/30 p-3 rounded-lg overflow-x-auto text-xs sm:text-sm font-mono my-2 whitespace-pre text-left"><code>${escapeHtmlBasic(codeBody)}</code></pre>`;
             continue;
         }
 
@@ -544,7 +544,7 @@ export function convertLatexEnvironmentsToHtml(input: string, depth: number = 0)
             let algoBody = rawInner.slice(bodyStart);
             algoBody = convertLatexEnvironmentsToHtml(algoBody, depth + 1);
             algoBody = algoBody
-                .replace(/\\caption\{([^}]+)\}/g, '<div class="font-bold border-b border-slate-300 dark:border-slate-600 pb-1 mb-2">$1</div>')
+                .replace(/\\caption\{([^}]+)\}/g, '<div class="font-bold border-b border-slate-300 dark:border-[#7B8E5C]/35 pb-1 mb-2">$1</div>')
                 .replace(/\\State\b/g, '<br>')
                 .replace(/\\Require\b/g, '<b>Require:</b> ')
                 .replace(/\\Ensure\b/g, '<br><b>Ensure:</b> ')
@@ -561,7 +561,7 @@ export function convertLatexEnvironmentsToHtml(input: string, depth: number = 0)
                 .replace(/\\EndProcedure\b/g, '<br><b>end procedure</b>')
                 .replace(/\\Function\{([^}]+)\}\{([^}]*)\}/g, '<br><b>function</b> $1($2)')
                 .replace(/\\EndFunction\b/g, '<br><b>end function</b>');
-            out += `<div class="border border-slate-300 dark:border-slate-600 rounded-lg p-3 my-2 bg-slate-50/70 dark:bg-slate-800/50 text-sm font-mono">${algoBody}</div>`;
+            out += `<div class="border border-slate-300 dark:border-[#7B8E5C]/35 rounded-lg p-3 my-2 bg-slate-50/70 dark:bg-[#161A11]/60 text-sm font-mono">${algoBody}</div>`;
             continue;
         }
 
@@ -686,12 +686,12 @@ export function convertLatexEnvironmentsToHtml(input: string, depth: number = 0)
 
         // 7. Quotation & Verse environments
         if (envName === 'quote' || envName === 'quotation' || envName === 'epigraph') {
-            out += `<blockquote class="border-l-4 border-slate-300 dark:border-slate-600 pl-4 my-2.5 italic text-slate-700 dark:text-slate-300">${convertLatexEnvironmentsToHtml(rawInner, depth + 1)}</blockquote>`;
+            out += `<blockquote class="border-l-4 border-slate-300 dark:border-[#7B8E5C] pl-4 my-2.5 italic text-slate-700 dark:text-[#D6DEC5]/85">${convertLatexEnvironmentsToHtml(rawInner, depth + 1)}</blockquote>`;
             continue;
         }
         if (envName === 'verse') {
             const verseBody = convertLatexEnvironmentsToHtml(rawInner, depth + 1).replace(/\\\\/g, '<br>');
-            out += `<blockquote class="pl-6 my-2.5 italic whitespace-pre-line text-slate-700 dark:text-slate-300">${verseBody}</blockquote>`;
+            out += `<blockquote class="pl-6 my-2.5 italic whitespace-pre-line text-slate-700 dark:text-[#D6DEC5]/85">${verseBody}</blockquote>`;
             continue;
         }
 
@@ -717,7 +717,7 @@ export function convertLatexEnvironmentsToHtml(input: string, depth: number = 0)
                 }
             }
             const innerHtml = convertLatexEnvironmentsToHtml(rawInner.slice(bodyStart).trim(), depth + 1);
-            out += `<div class="border border-slate-300 dark:border-slate-600 rounded-lg p-3 my-2.5 bg-slate-50/70 dark:bg-slate-800/40">${boxTitle ? `<div class="font-bold mb-1.5 text-slate-800 dark:text-slate-100">${convertLatexCommandsToHtml(boxTitle)}</div>` : ''}${innerHtml}</div>`;
+            out += `<div class="border border-slate-300 dark:border-[#7B8E5C]/35 rounded-lg p-3 my-2.5 bg-slate-50/70 dark:bg-[#161A11]/55">${boxTitle ? `<div class="font-bold mb-1.5 text-slate-800 dark:text-[#D6DEC5]">${convertLatexCommandsToHtml(boxTitle)}</div>` : ''}${innerHtml}</div>`;
             continue;
         }
 
@@ -735,7 +735,7 @@ export function convertLatexEnvironmentsToHtml(input: string, depth: number = 0)
             const isProof = envLower === 'proof' || envLower === 'bukti';
             const innerHtml = convertLatexEnvironmentsToHtml(rawInner.slice(bodyStart).trim(), depth + 1);
             const heading = subtitle ? `${label} (${convertLatexCommandsToHtml(subtitle)}).` : `${label}.`;
-            out += `<div class="my-2.5 pl-3 border-l-2 border-blue-400/70 dark:border-blue-500/60"><span class="${isProof ? 'italic' : 'font-bold'} mr-1.5">${heading}</span>${innerHtml}${isProof ? ' <span class="float-right font-serif">&#8718;</span>' : ''}</div>`;
+            out += `<div class="my-2.5 pl-3 border-l-2 border-blue-400/70 dark:border-[#7B8E5C]"><span class="${isProof ? 'italic' : 'font-bold'} mr-1.5">${heading}</span>${innerHtml}${isProof ? ' <span class="float-right font-serif">&#8718;</span>' : ''}</div>`;
             continue;
         }
 
@@ -2112,7 +2112,7 @@ export function convertLatexCommandsToHtml(text: string): string {
             .replace(/\\flushright\b/g, '')
             .replace(/\\hfill\b/g, ' ')
             .replace(/\\vfill\b/g, '')
-            .replace(/\\hrule\b/g, '<hr class="my-2 border-slate-300 dark:border-slate-600">')
+            .replace(/\\hrule\b/g, '<hr class="my-2 border-slate-300 dark:border-[#7B8E5C]/35">')
             .replace(/\\vrule\b/g, '')
             .replace(/\\arraystretch\b/g, '')
             .replace(/\\tabcolsep\b/g, '')

@@ -31,22 +31,22 @@ const CustomSelect: React.FC<CustomSelectProps> = ({ options, value, onChange, p
             <button
                 type="button"
                 onClick={() => setIsOpen(!isOpen)}
-                className="w-full px-4 py-3 bg-slate-100 dark:bg-slate-700/50 border-2 border-transparent rounded-lg text-left focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors flex justify-between items-center"
+                className="w-full px-4 py-3 bg-[#E5E7D3]/75 dark:bg-[#161A11]/75 border-2 border-transparent rounded-2xl text-left focus:outline-none focus:ring-2 focus:ring-[#637545]/50 dark:focus:ring-[#7B8E5C]/60 focus:border-transparent transition-colors flex justify-between items-center"
             >
-                <span className={value ? 'text-black dark:text-slate-200' : 'text-slate-400 dark:text-slate-500'}>
+                <span className={value ? 'text-[#455230] dark:text-[#D6DEC5]' : 'text-[#637545]/60 dark:text-[#D6DEC5]/45'}>
                     {value || placeholder}
                 </span>
-                <svg className={`h-5 w-5 text-gray-400 transition-transform duration-200 ${isOpen ? 'transform rotate-180' : ''}`} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                <svg className={`h-5 w-5 text-[#637545] dark:text-[#7B8E5C] transition-transform duration-200 ${isOpen ? 'transform rotate-180' : ''}`} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
                     <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" />
                 </svg>
             </button>
             {isOpen && (
-                <div className="custom-select-options absolute z-10 mt-1 w-full bg-white dark:bg-slate-800 shadow-lg border border-gray-200 dark:border-slate-600 rounded-md max-h-60 overflow-auto animate-fade-in">
+                <div className="custom-select-options absolute z-10 mt-1 w-full bg-[#F4F4E6] dark:bg-[#252D1C] shadow-lg rounded-2xl max-h-60 overflow-auto animate-fade-in">
                     {options.map((option) => (
                         <div
                             key={option}
                             onClick={() => handleSelect(option)}
-                            className="px-4 py-2 text-black dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+                            className="px-4 py-2.5 text-[#455230] dark:text-[#D6DEC5] hover:bg-[#E5E7D3] dark:hover:bg-[#7B8E5C]/30 cursor-pointer transition-colors"
                         >
                             {option}
                         </div>

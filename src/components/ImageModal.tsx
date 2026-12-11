@@ -63,18 +63,18 @@ const ImageModal: React.FC<ImageModalProps> = ({ isOpen, onClose, children }) =>
     
     return (
         <div 
-            className="fixed inset-0 bg-[#092328]/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fade-in"
+            className="fixed inset-0 bg-[#161A11]/75 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fade-in"
             onClick={onClose}
             aria-modal="true"
             role="dialog"
         >
             <div 
-                className="relative bg-[#F4F4E6] dark:bg-[#12544F] p-6 rounded-[28px] shadow-[0_18px_48px_rgba(9,35,40,0.3)] max-w-4xl w-full h-full max-h-[90vh] flex items-center justify-center"
+                className="relative bg-[#F4F4E6] dark:bg-[#252D1C] p-6 rounded-[28px] shadow-[0_18px_48px_rgba(22,26,17,0.45)] max-w-4xl w-full h-full max-h-[90vh] flex items-center justify-center"
                 onClick={(e) => e.stopPropagation()}
             >
                 <button 
                     onClick={onClose} 
-                    className="absolute top-3 right-3 p-1.5 text-[#455230] hover:text-[#EBEBD8] bg-[#EBEBD8] hover:bg-[#455230] dark:text-[#8BBB92] dark:hover:text-[#092328] dark:bg-[#092328] dark:hover:bg-[#8BBB92] rounded-full transition-colors z-20 cursor-pointer"
+                    className="absolute top-3 right-3 p-1.5 text-[#455230] hover:text-[#EBEBD8] bg-[#EBEBD8] hover:bg-[#455230] dark:text-[#D6DEC5] dark:hover:text-[#161A11] dark:bg-[#161A11] dark:hover:bg-[#7B8E5C] rounded-full transition-colors z-20 cursor-pointer"
                     aria-label="Tutup"
                 >
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
