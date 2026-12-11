@@ -523,17 +523,19 @@ const StartScreen: React.FC<StartScreenProps> = ({
     ];
 
     return (
-        <div className="min-h-screen w-full flex bg-[#EBEBD8] dark:bg-[#161A11] text-[#455230] dark:text-[#D6DEC5] font-times transition-colors duration-300">
-            {/* Slim Material You Navigation Rail: Icon-Only at rest, Swipe-Right Button Reveal on Hover */}
-            <aside className="sticky top-0 h-screen w-[76px] shrink-0 z-30 flex flex-col items-center py-6 gap-7 bg-[#E1E3CB] dark:bg-[#252D1C] rounded-r-3xl shadow-sm overflow-visible select-none">
+        <div className="min-h-screen w-full flex bg-[#EBEBD8] dark:bg-[#161A11] text-[#455230] dark:text-[#D6DEC5] font-times transition-colors duration-200">
+            {/* Slim Navigation Rail: Icon-Only at rest, Swipe-Right Label Reveal on Hover */}
+            <aside className="sticky top-0 h-screen w-[72px] sm:w-[80px] shrink-0 z-30 flex flex-col items-center py-6 gap-6 bg-[#E1E3CB] dark:bg-[#252D1C] border-r border-[#455230]/10 dark:border-[#D6DEC5]/10 overflow-visible select-none">
                 <img
                     src="/assets/OtakPNG.png"
                     alt="Belajar Soal"
-                    className="w-11 h-11 object-contain select-none shrink-0 intro-logo-fade-in"
+                    className="w-10 h-10 object-contain select-none shrink-0 intro-logo-fade-in"
                     referrerPolicy="no-referrer"
                 />
 
-                <nav className="flex flex-col items-center gap-3.5 w-full" aria-label="Menu Utama">
+                <div className="w-8 h-px bg-[#455230]/12 dark:bg-[#D6DEC5]/12 shrink-0" aria-hidden="true" />
+
+                <nav className="flex flex-col items-center gap-3 w-full px-3" aria-label="Menu Utama">
                     {navItems.map((item, idx) => {
                         const Icon = item.icon;
                         const isActive = activeView === item.id;
@@ -541,7 +543,7 @@ const StartScreen: React.FC<StartScreenProps> = ({
                             <button
                                 key={item.id}
                                 type="button"
-                                style={{ animationDelay: `${120 + idx * 80}ms` }}
+                                style={{ animationDelay: `${120 + idx * 75}ms` }}
                                 onClick={() => {
                                     if (item.id === 'input') {
                                         setJsonInputError(null);
@@ -552,14 +554,15 @@ const StartScreen: React.FC<StartScreenProps> = ({
                                     setActiveView(item.id);
                                 }}
                                 aria-label={item.label}
-                                className={`sidebar-rail-btn intro-swipe-utd group relative w-12 h-12 rounded-2xl flex items-center justify-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#637545] dark:focus-visible:ring-[#7B8E5C] ${
+                                aria-current={isActive ? 'page' : undefined}
+                                className={`sidebar-rail-btn intro-swipe-utd group relative w-11 h-11 rounded-xl flex items-center justify-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#637545] dark:focus-visible:ring-[#7B8E5C] ${
                                     isActive
-                                        ? 'bg-[#455230] text-[#EBEBD8] dark:bg-[#7B8E5C] dark:text-[#161A11] shadow-md'
-                                        : 'text-[#455230] dark:text-[#D6DEC5]/80 hover:bg-[#637545] hover:text-[#EBEBD8] dark:hover:bg-[#7B8E5C] dark:hover:text-[#161A11]'
+                                        ? 'bg-[#455230] text-[#EBEBD8] dark:bg-[#7B8E5C] dark:text-[#161A11]'
+                                        : 'text-[#455230]/80 dark:text-[#D6DEC5]/75 hover:bg-[#637545]/15 hover:text-[#455230] dark:hover:bg-[#7B8E5C]/20 dark:hover:text-[#D6DEC5]'
                                 }`}
                             >
-                                <Icon className="w-5 h-5 shrink-0 relative z-20" />
-                                <span className="sidebar-swipe-label absolute left-[calc(100%-8px)] top-0 h-12 rounded-r-2xl flex items-center whitespace-nowrap font-bold text-sm shadow-lg bg-[#637545] text-[#EBEBD8] dark:bg-[#7B8E5C] dark:text-[#161A11] z-30">
+                                <Icon className="w-[18px] h-[18px] stroke-[1.7] shrink-0 relative z-20" />
+                                <span className="sidebar-swipe-label absolute left-[calc(100%+12px)] top-1/2 -translate-y-1/2 h-9 px-3.5 rounded-xl flex items-center whitespace-nowrap font-sans font-medium text-xs tracking-normal bg-[#455230] text-[#EBEBD8] dark:bg-[#7B8E5C] dark:text-[#161A11] border border-[#455230]/15 dark:border-[#D6DEC5]/15 shadow-sm z-40">
                                     {item.label}
                                 </span>
                             </button>
@@ -568,389 +571,420 @@ const StartScreen: React.FC<StartScreenProps> = ({
                 </nav>
             </aside>
 
-            {/* Main Dashboard Area */}
-            <main className="flex-1 min-w-0 flex flex-col px-6 sm:px-10 py-7 sm:py-9 font-times">
-                {/* Top-Left Brand Title in Great Vibes */}
-                <header className="flex items-center mb-8">
-                    <h1 className="font-great-vibes text-5xl sm:text-6xl leading-none text-[#455230] dark:text-[#D6DEC5] tracking-normal select-none intro-swipe-ltr">
-                        Belajar Soal
-                    </h1>
-                </header>
+            {/* Main Dashboard Workspace */}
+            <main className="flex-1 min-w-0 flex flex-col px-6 sm:px-10 lg:px-12 py-7 sm:py-9 font-times">
+                <div className="w-full max-w-[1360px] mx-auto flex-1 flex flex-col min-h-0">
+                    {/* Editorial Brand Header */}
+                    <header className="flex items-end justify-between gap-4 pb-6 mb-8 border-b border-[#455230]/10 dark:border-[#D6DEC5]/10">
+                        <h1 className="font-great-vibes text-5xl sm:text-[56px] leading-none text-[#455230] dark:text-[#D6DEC5] tracking-normal select-none intro-swipe-ltr">
+                            Belajar Soal
+                        </h1>
+                    </header>
 
-                {/* 1. INPUT JSON DASHBOARD (Seamless Material You Surface) */}
-                {activeView === 'input' && (
-                    <section
-                        key="panel-input"
-                        className="flex-1 flex flex-col max-w-4xl w-full dashboard-panel-enter"
-                        aria-label="Input JSON Soal"
-                    >
-                        <div className="relative overflow-hidden rounded-[32px] bg-[#F4F4E6] dark:bg-[#252D1C] shadow-[0_10px_36px_rgba(69,82,48,0.07)] dark:shadow-[0_12px_38px_rgba(0,0,0,0.34)] p-6 sm:p-9 flex flex-col gap-6">
-                            <div
-                                aria-hidden="true"
-                                className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2"
-                                style={{
-                                    background: isDark
-                                        ? 'linear-gradient(to top, rgba(123, 142, 92, 0.16) 0%, rgba(123, 142, 92, 0.05) 45%, rgba(0, 0, 0, 0) 100%)'
-                                        : 'linear-gradient(to top, rgba(155, 166, 133, 0.2) 0%, rgba(155, 166, 133, 0.06) 45%, rgba(255, 255, 255, 0) 100%)',
-                                }}
-                            />
+                    {/* 1. INPUT JSON DASHBOARD */}
+                    {activeView === 'input' && (
+                        <section
+                            key="panel-input"
+                            className="flex-1 flex flex-col max-w-4xl w-full dashboard-panel-enter"
+                            aria-label="Input JSON Soal"
+                        >
+                            <div className="rounded-[20px] bg-[#F4F4E6] dark:bg-[#252D1C] border border-[#455230]/10 dark:border-[#D6DEC5]/10 shadow-[0_2px_14px_rgba(69,82,48,0.04)] dark:shadow-none p-6 sm:p-8 flex flex-col gap-6">
+                                <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-[#455230]/10 dark:border-[#D6DEC5]/10">
+                                    <h2 className="text-2xl font-bold text-[#455230] dark:text-[#D6DEC5] leading-tight">
+                                        Input JSON Soal
+                                    </h2>
 
-                            <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
-                                <h2 className="text-2xl sm:text-[26px] font-bold text-[#455230] dark:text-[#D6DEC5]">
-                                    Input JSON Soal
-                                </h2>
-
-                                <button
-                                    type="button"
-                                    role="switch"
-                                    aria-checked={useDesmos}
-                                    disabled={isImportingJson}
-                                    style={{ animationDelay: '180ms' }}
-                                    onClick={() => setUseDesmos((prev) => !prev)}
-                                    className={`intro-swipe-utd inline-flex items-center gap-3 px-4 py-2 rounded-full text-sm font-bold transition-all cursor-pointer disabled:opacity-50 ${
-                                        useDesmos
-                                            ? 'bg-[#637545] text-[#EBEBD8] dark:bg-[#7B8E5C] dark:text-[#161A11] shadow-sm'
-                                            : 'bg-[#E5E7D3] text-[#455230] hover:bg-[#D8DEC2] dark:bg-[#161A11]/75 dark:text-[#D6DEC5]/80 dark:hover:bg-[#161A11]'
-                                    }`}
-                                >
-                                    <span>Desmos</span>
-                                    <span
-                                        className={`w-8 h-5 rounded-full p-0.5 flex items-center transition-colors ${
+                                    <button
+                                        type="button"
+                                        role="switch"
+                                        aria-checked={useDesmos}
+                                        disabled={isImportingJson}
+                                        style={{ animationDelay: '160ms' }}
+                                        onClick={() => setUseDesmos((prev) => !prev)}
+                                        className={`intro-swipe-utd inline-flex items-center gap-3 h-10 px-4 rounded-xl text-sm font-bold whitespace-nowrap shrink-0 border transition-colors duration-150 cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#637545] dark:focus-visible:ring-[#7B8E5C] ${
                                             useDesmos
-                                                ? 'bg-[#EBEBD8]/30 dark:bg-[#161A11]/25 justify-end'
-                                                : 'bg-[#9BA685]/45 dark:bg-[#252D1C] justify-start'
+                                                ? 'bg-[#637545] text-[#EBEBD8] border-[#637545] dark:bg-[#7B8E5C] dark:text-[#161A11] dark:border-[#7B8E5C]'
+                                                : 'bg-[#E5E7D3]/70 text-[#455230] border-[#455230]/12 hover:bg-[#E5E7D3] dark:bg-[#161A11]/65 dark:text-[#D6DEC5]/85 dark:border-[#D6DEC5]/12 dark:hover:bg-[#161A11]'
                                         }`}
                                     >
-                                        <span className="w-3.5 h-3.5 rounded-full bg-current shadow-sm" />
-                                    </span>
-                                </button>
-                            </div>
+                                        <span>Desmos</span>
+                                        <span
+                                            className={`w-8 h-4.5 rounded-full p-0.5 flex items-center transition-colors duration-150 ${
+                                                useDesmos
+                                                    ? 'bg-[#EBEBD8]/30 dark:bg-[#161A11]/25 justify-end'
+                                                    : 'bg-[#9BA685]/45 dark:bg-[#252D1C] justify-start'
+                                            }`}
+                                        >
+                                            <span className="w-3.5 h-3.5 rounded-full bg-current" />
+                                        </span>
+                                    </button>
+                                </div>
 
-                            <div className="relative z-10 flex flex-col gap-3">
-                                <label
-                                    htmlFor="json-input-textarea"
-                                    className="text-base font-medium text-[#637545] dark:text-[#D6DEC5]/85"
-                                >
-                                    Tempel format JSON soal (pilihan ganda / esai):
-                                </label>
-                                <textarea
-                                    id="json-input-textarea"
-                                    value={jsonInputText}
-                                    onChange={(e) => {
-                                        setJsonInputText(e.target.value);
-                                        if (jsonInputError) setJsonInputError(null);
-                                    }}
-                                    placeholder={`{\n  "subject": "Fisika",\n  "duration": "60 Menit",\n  "questions": [\n    {\n      "id": 1,\n      "type": "multiple-choice",\n      "question": "...",\n      "choices": ["A. ...", "B. ...", "C. ...", "D. ...", "E. ..."],\n      "correctAnswer": "A",\n      "explanation": "..."\n    }\n  ]\n}`}
-                                    rows={12}
-                                    spellCheck={false}
-                                    disabled={isImportingJson}
-                                    className="w-full px-5 py-4 rounded-[24px] border-0 bg-[#E5E7D3]/70 dark:bg-[#161A11]/75 text-[#455230] dark:text-[#D6DEC5] placeholder-[#637545]/50 dark:placeholder-[#D6DEC5]/35 font-times text-sm sm:text-base leading-relaxed shadow-inner focus:outline-none focus:ring-2 focus:ring-[#637545]/45 dark:focus:ring-[#7B8E5C]/60 transition-all disabled:opacity-50"
-                                />
-
-                                {jsonInputError && (
-                                    <div className="p-4 rounded-2xl bg-rose-100/80 dark:bg-rose-950/55 text-sm font-medium text-rose-800 dark:text-rose-200 flex items-start gap-2.5">
-                                        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                                        <span>{jsonInputError}</span>
-                                    </div>
-                                )}
-                            </div>
-
-                            <div className="relative z-10 flex items-center justify-end pt-1">
-                                <button
-                                    type="button"
-                                    disabled={isImportingJson || !jsonInputText.trim()}
-                                    style={{ animationDelay: '260ms' }}
-                                    onClick={handleImportJsonToCbt}
-                                    className="intro-swipe-utd inline-flex items-center gap-2.5 px-8 py-3.5 rounded-full bg-[#455230] hover:bg-[#637545] disabled:bg-[#9BA685]/45 dark:bg-[#7B8E5C] dark:hover:bg-[#D6DEC5] dark:hover:text-[#161A11] dark:disabled:bg-[#161A11]/55 dark:disabled:text-[#D6DEC5]/40 text-[#EBEBD8] dark:text-[#161A11] text-sm font-bold shadow-sm transition-all cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
-                                >
-                                    <Play className="w-4 h-4 fill-current" />
-                                    <span>{isImportingJson ? 'Memproses...' : 'Masuk ke CBT'}</span>
-                                </button>
-                            </div>
-                        </div>
-                    </section>
-                )}
-
-                {/* 2. AREA BUKU DASHBOARD (IndexedDB Cards -> Click Card to Open PDF / Compiled MD) */}
-                {activeView === 'buku' && (
-                    <section
-                        key={`panel-buku-${openedBook ? openedBook.id : 'list'}`}
-                        className="flex-1 flex flex-col gap-6 min-h-0 dashboard-panel-enter"
-                        aria-label="Area Buku"
-                    >
-                        {!openedBook && (
-                            <div className="flex flex-wrap items-center justify-between gap-3">
-                                <h2 className="text-2xl font-bold text-[#455230] dark:text-[#D6DEC5]">Area Buku</h2>
-                                <div>
-                                    <input
-                                        ref={bookFileInputRef}
-                                        type="file"
-                                        accept=".pdf,application/pdf,.md,.markdown,text/markdown,text/x-markdown"
-                                        multiple
-                                        onChange={handleBookUpload}
-                                        className="hidden"
-                                        id="area-buku-upload"
-                                    />
+                                <div className="flex flex-col gap-2.5">
                                     <label
-                                        htmlFor="area-buku-upload"
-                                        style={{ animationDelay: '180ms' }}
-                                        className="intro-swipe-utd inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#455230] hover:bg-[#637545] dark:bg-[#7B8E5C] dark:hover:bg-[#D6DEC5] dark:hover:text-[#161A11] text-[#EBEBD8] dark:text-[#161A11] text-sm font-bold shadow-sm transition-all cursor-pointer whitespace-nowrap"
+                                        htmlFor="json-input-textarea"
+                                        className="text-[15px] font-medium text-[#637545] dark:text-[#D6DEC5]/80"
                                     >
-                                        <Upload className="w-4 h-4" />
-                                        <span>Upload PDF / MD</span>
+                                        Tempel format JSON soal (pilihan ganda atau esai)
                                     </label>
-                                </div>
-                            </div>
-                        )}
-
-                        {bookError && (
-                            <div className="p-3.5 rounded-2xl bg-rose-100/80 dark:bg-rose-950/55 text-sm font-medium text-rose-800 dark:text-rose-200 flex items-center gap-2">
-                                <AlertCircle className="w-4 h-4 shrink-0" />
-                                <span>{bookError}</span>
-                            </div>
-                        )}
-
-                        {isLoadingBooks ? (
-                            <div className="flex-1 flex items-center justify-center py-20">
-                                <div className="w-7 h-7 border-2 border-[#9BA685] border-t-[#455230] dark:border-[#252D1C] dark:border-t-[#7B8E5C] rounded-full animate-spin" />
-                            </div>
-                        ) : openedBook ? (
-                            <div className="flex-1 rounded-[30px] bg-[#F4F4E6] dark:bg-[#252D1C] shadow-[0_8px_32px_rgba(69,82,48,0.08)] dark:shadow-[0_10px_36px_rgba(0,0,0,0.34)] overflow-hidden flex flex-col min-h-[75vh]">
-                                <div className="px-6 py-4 bg-[#E5E7D3]/75 dark:bg-[#161A11]/60 flex flex-wrap items-center justify-between gap-3">
-                                    <div className="flex items-center gap-3 min-w-0">
-                                        <button
-                                            type="button"
-                                            onClick={() => setOpenedBookId(null)}
-                                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#EBEBD8] hover:bg-[#9BA685]/40 dark:bg-[#161A11] dark:hover:bg-[#7B8E5C] dark:hover:text-[#161A11] text-[#455230] dark:text-[#D6DEC5] text-xs font-bold transition-colors cursor-pointer shrink-0"
-                                        >
-                                            <ArrowLeft className="w-4 h-4" />
-                                            <span>Kembali</span>
-                                        </button>
-                                        <span className="text-base font-bold text-[#455230] dark:text-[#D6DEC5] truncate">
-                                            {openedBook.name}
-                                        </span>
-                                    </div>
-                                    <div className="flex items-center gap-3 shrink-0">
-                                        <span className="text-xs font-semibold text-[#637545] dark:text-[#7B8E5C]">
-                                            {openedBook.type === 'pdf' ? 'PDF' : 'Markdown'}
-                                        </span>
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                setPendingDelete({
-                                                    kind: 'book',
-                                                    id: openedBook.id,
-                                                    label: openedBook.name,
-                                                })
-                                            }
-                                            title="Hapus"
-                                            aria-label={`Hapus ${openedBook.name}`}
-                                            className="w-9 h-9 rounded-full bg-[#EBEBD8] dark:bg-[#161A11] hover:bg-rose-600 hover:text-white dark:hover:bg-rose-500 text-[#455230] dark:text-[#D6DEC5] flex items-center justify-center transition-colors cursor-pointer"
-                                        >
-                                            <Trash2 className="w-4 h-4" />
-                                        </button>
-                                    </div>
-                                </div>
-
-                                {openedBook.type === 'pdf' && pdfObjectUrl ? (
-                                    <iframe
-                                        key={openedBook.id}
-                                        src={pdfObjectUrl}
-                                        title={openedBook.name}
-                                        className="w-full flex-1 min-h-[70vh] border-0 bg-white"
+                                    <textarea
+                                        id="json-input-textarea"
+                                        value={jsonInputText}
+                                        onChange={(e) => {
+                                            setJsonInputText(e.target.value);
+                                            if (jsonInputError) setJsonInputError(null);
+                                        }}
+                                        placeholder={`{\n  "subject": "Fisika",\n  "duration": "60 Menit",\n  "questions": [\n    {\n      "id": 1,\n      "type": "multiple-choice",\n      "question": "...",\n      "choices": ["A. ...", "B. ...", "C. ...", "D. ...", "E. ..."],\n      "correctAnswer": "A",\n      "explanation": "..."\n    }\n  ]\n}`}
+                                        rows={13}
+                                        spellCheck={false}
+                                        disabled={isImportingJson}
+                                        className="w-full px-4 py-3.5 rounded-[14px] border border-[#455230]/12 dark:border-[#D6DEC5]/12 bg-[#EBEBD8]/75 dark:bg-[#161A11]/75 text-[#455230] dark:text-[#D6DEC5] placeholder-[#637545]/50 dark:placeholder-[#D6DEC5]/35 font-times text-sm sm:text-[15px] leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#637545]/45 dark:focus:ring-[#7B8E5C]/55 focus:border-transparent transition-colors duration-150 disabled:opacity-50"
                                     />
-                                ) : (
-                                    <div className="flex-1 overflow-y-auto p-6 sm:p-10 max-h-[75vh]">
+
+                                    {jsonInputError && (
                                         <div
-                                            ref={markdownContainerRef}
-                                            className="md-compiled max-w-3xl mx-auto break-words"
-                                            dangerouslySetInnerHTML={{ __html: compiledMarkdownHtml }}
-                                        />
+                                            role="alert"
+                                            className="px-4 py-3 rounded-xl bg-rose-100/80 dark:bg-rose-950/50 border border-rose-300/60 dark:border-rose-800/50 text-sm font-medium text-rose-800 dark:text-rose-200 flex items-start gap-2.5"
+                                        >
+                                            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                                            <span>{jsonInputError}</span>
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="flex items-center justify-end pt-4 border-t border-[#455230]/10 dark:border-[#D6DEC5]/10">
+                                    <button
+                                        type="button"
+                                        disabled={isImportingJson || !jsonInputText.trim()}
+                                        style={{ animationDelay: '220ms' }}
+                                        onClick={handleImportJsonToCbt}
+                                        className="intro-swipe-utd inline-flex items-center gap-2 h-11 px-6 rounded-xl bg-[#455230] hover:bg-[#637545] disabled:bg-[#9BA685]/45 dark:bg-[#7B8E5C] dark:hover:bg-[#D6DEC5] dark:hover:text-[#161A11] dark:disabled:bg-[#161A11]/60 dark:disabled:text-[#D6DEC5]/35 text-[#EBEBD8] dark:text-[#161A11] text-sm font-bold transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#637545] dark:focus-visible:ring-[#7B8E5C]"
+                                    >
+                                        <Play className="w-4 h-4 fill-current" />
+                                        <span>{isImportingJson ? 'Memproses...' : 'Masuk ke CBT'}</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </section>
+                    )}
+
+                    {/* 2. AREA BUKU DASHBOARD (IndexedDB Cards -> Click Card to Open PDF / Compiled MD) */}
+                    {activeView === 'buku' && (
+                        <section
+                            key={`panel-buku-${openedBook ? openedBook.id : 'list'}`}
+                            className="flex-1 flex flex-col gap-6 min-h-0 dashboard-panel-enter"
+                            aria-label="Area Buku"
+                        >
+                            {!openedBook && (
+                                <div className="flex flex-wrap items-center justify-between gap-4">
+                                    <div className="flex items-baseline gap-3">
+                                        <h2 className="text-2xl font-bold text-[#455230] dark:text-[#D6DEC5]">
+                                            Area Buku
+                                        </h2>
+                                        {books.length > 0 && (
+                                            <span className="text-sm text-[#637545] dark:text-[#D6DEC5]/65 tabular-nums">
+                                                {books.length} dokumen
+                                            </span>
+                                        )}
                                     </div>
-                                )}
-                            </div>
-                        ) : books.length === 0 ? (
-                            <div className="flex-1 flex flex-col items-center justify-center py-24 rounded-3xl bg-[#F4F4E6]/65 dark:bg-[#252D1C]/55 text-center px-6">
-                                <BookOpen className="w-12 h-12 text-[#9BA685] dark:text-[#7B8E5C] mb-3" />
-                                <p className="text-base font-medium text-[#637545] dark:text-[#D6DEC5]/80">
-                                    Belum ada file PDF atau Markdown di Area Buku.
-                                </p>
-                            </div>
-                        ) : (
-                            <div
-                                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6"
-                                style={{ direction: 'rtl' }}
-                            >
-                                {books.map((book, idx) => {
-                                    const palette =
-                                        ARCHIVE_CARD_PALETTES[idx % ARCHIVE_CARD_PALETTES.length];
-                                    return (
-                                        <button
-                                            key={book.id}
-                                            type="button"
-                                            onClick={() => setOpenedBookId(book.id)}
-                                            style={{
-                                                direction: 'ltr',
-                                                boxShadow: isDark ? palette.shadowDark : palette.shadowLight,
-                                                borderColor: palette.accentBorder,
-                                            }}
-                                            className="relative overflow-hidden text-left rounded-3xl border bg-[#F4F4E6]/95 dark:bg-[#252D1C]/95 backdrop-blur-sm min-h-[196px] p-6 flex flex-col justify-between transition-transform duration-200 hover:-translate-y-1 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#637545] dark:focus-visible:ring-[#7B8E5C]"
+                                    <div>
+                                        <input
+                                            ref={bookFileInputRef}
+                                            type="file"
+                                            accept=".pdf,application/pdf,.md,.markdown,text/markdown,text/x-markdown"
+                                            multiple
+                                            onChange={handleBookUpload}
+                                            className="hidden"
+                                            id="area-buku-upload"
+                                        />
+                                        <label
+                                            htmlFor="area-buku-upload"
+                                            style={{ animationDelay: '160ms' }}
+                                            className="intro-swipe-utd inline-flex items-center gap-2 h-10 px-5 rounded-xl bg-[#455230] hover:bg-[#637545] dark:bg-[#7B8E5C] dark:hover:bg-[#D6DEC5] dark:hover:text-[#161A11] text-[#EBEBD8] dark:text-[#161A11] text-sm font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
                                         >
+                                            <Upload className="w-4 h-4 stroke-[1.75]" />
+                                            <span>Upload PDF / MD</span>
+                                        </label>
+                                    </div>
+                                </div>
+                            )}
+
+                            {bookError && (
+                                <div
+                                    role="alert"
+                                    className="px-4 py-3 rounded-xl bg-rose-100/80 dark:bg-rose-950/50 border border-rose-300/60 dark:border-rose-800/50 text-sm font-medium text-rose-800 dark:text-rose-200 flex items-center gap-2.5"
+                                >
+                                    <AlertCircle className="w-4 h-4 shrink-0" />
+                                    <span>{bookError}</span>
+                                </div>
+                            )}
+
+                            {isLoadingBooks ? (
+                                <div className="flex-1 flex items-center justify-center py-20">
+                                    <div className="w-7 h-7 border-2 border-[#9BA685] border-t-[#455230] dark:border-[#252D1C] dark:border-t-[#7B8E5C] rounded-full animate-spin" />
+                                </div>
+                            ) : openedBook ? (
+                                <div className="flex-1 rounded-[20px] bg-[#F4F4E6] dark:bg-[#252D1C] border border-[#455230]/10 dark:border-[#D6DEC5]/10 shadow-[0_2px_16px_rgba(69,82,48,0.05)] dark:shadow-none overflow-hidden flex flex-col min-h-[75vh]">
+                                    <div className="px-5 py-3.5 bg-[#E5E7D3]/65 dark:bg-[#161A11]/55 border-b border-[#455230]/10 dark:border-[#D6DEC5]/10 flex flex-wrap items-center justify-between gap-3">
+                                        <div className="flex items-center gap-3 min-w-0">
+                                            <button
+                                                type="button"
+                                                onClick={() => setOpenedBookId(null)}
+                                                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#F4F4E6] hover:bg-[#E1E3CB] dark:bg-[#252D1C] dark:hover:bg-[#7B8E5C] dark:hover:text-[#161A11] border border-[#455230]/10 dark:border-[#D6DEC5]/12 text-[#455230] dark:text-[#D6DEC5] text-xs font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
+                                            >
+                                                <ArrowLeft className="w-4 h-4 stroke-[1.75]" />
+                                                <span>Kembali</span>
+                                            </button>
+                                            <span className="text-base font-bold text-[#455230] dark:text-[#D6DEC5] truncate">
+                                                {openedBook.name}
+                                            </span>
+                                        </div>
+                                        <div className="flex items-center gap-3 shrink-0">
+                                            <span className="text-xs font-semibold text-[#637545] dark:text-[#D6DEC5]/70">
+                                                {openedBook.type === 'pdf' ? 'PDF' : 'Markdown'}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    setPendingDelete({
+                                                        kind: 'book',
+                                                        id: openedBook.id,
+                                                        label: openedBook.name,
+                                                    })
+                                                }
+                                                title="Hapus"
+                                                aria-label={`Hapus ${openedBook.name}`}
+                                                className="w-9 h-9 rounded-xl bg-[#F4F4E6] dark:bg-[#252D1C] border border-[#455230]/10 dark:border-[#D6DEC5]/12 hover:bg-rose-600 hover:border-rose-600 hover:text-white dark:hover:bg-rose-500 dark:hover:border-rose-500 text-[#455230] dark:text-[#D6DEC5] flex items-center justify-center transition-colors duration-150 cursor-pointer"
+                                            >
+                                                <Trash2 className="w-4 h-4 stroke-[1.75]" />
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    {openedBook.type === 'pdf' && pdfObjectUrl ? (
+                                        <iframe
+                                            key={openedBook.id}
+                                            src={pdfObjectUrl}
+                                            title={openedBook.name}
+                                            className="w-full flex-1 min-h-[72vh] border-0 bg-white"
+                                        />
+                                    ) : (
+                                        <div className="flex-1 overflow-y-auto px-6 py-8 sm:px-12 sm:py-10 max-h-[75vh]">
                                             <div
-                                                aria-hidden="true"
-                                                className="pointer-events-none absolute inset-0"
-                                                style={{
-                                                    background: `linear-gradient(to top, ${palette.gradientBottom} 0%, ${palette.gradientMid} 24%, rgba(255, 255, 255, 0) 50%)`,
-                                                }}
+                                                ref={markdownContainerRef}
+                                                className="md-compiled max-w-[68ch] mx-auto break-words"
+                                                dangerouslySetInnerHTML={{ __html: compiledMarkdownHtml }}
                                             />
-
-                                            <div className="relative z-10 min-w-0">
-                                                <h3
-                                                    className="text-lg font-bold text-[#455230] dark:text-[#D6DEC5] leading-snug line-clamp-3 break-words"
-                                                    title={book.name}
-                                                >
-                                                    {book.name}
-                                                </h3>
-                                            </div>
-
-                                            <div className="relative z-10 pt-4">
-                                                <p className="text-xs font-bold text-[#637545] dark:text-[#7B8E5C]">
-                                                    {book.type === 'pdf' ? 'PDF' : 'Markdown'}
-                                                </p>
-                                            </div>
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        )}
-                    </section>
-                )}
-
-                {/* 3. ARSIP BELAJARSOAL DASHBOARD (localStorage RTL 4-col Gradient Shadow Cards) */}
-                {activeView === 'arsip' && (
-                    <section
-                        key="panel-arsip"
-                        className="flex-1 flex flex-col dashboard-panel-enter"
-                        aria-label="Arsip BelajarSoal"
-                    >
-                        {archives.length === 0 ? (
-                            <div className="flex-1 flex flex-col items-center justify-center py-24 text-center rounded-3xl bg-[#F4F4E6]/50 dark:bg-[#252D1C]/45">
-                                <Folder className="w-12 h-12 text-[#9BA685] dark:text-[#7B8E5C] mb-3" />
-                                <p className="text-base font-medium text-[#637545] dark:text-[#D6DEC5]/80">
-                                    Arsip BelajarSoal masih kosong.
-                                </p>
-                            </div>
-                        ) : (
-                            <div
-                                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6"
-                                style={{ direction: 'rtl' }}
-                            >
-                                {archives.map((item, idx) => {
-                                    const palette =
-                                        ARCHIVE_CARD_PALETTES[
-                                            (typeof item.colorIndex === 'number'
-                                                ? item.colorIndex
-                                                : idx) % ARCHIVE_CARD_PALETTES.length
-                                        ];
-                                    const isUngraded =
-                                        item.finalScore === null || item.finalScore === undefined;
-                                    const savedDraftAnswers =
-                                        item.draftState?.answers ?? item.answers ?? [];
-                                    const answeredCount = item.questions.reduce((acc, _q, qIdx) => {
-                                        const val = savedDraftAnswers[qIdx];
+                                        </div>
+                                    )}
+                                </div>
+                            ) : books.length === 0 ? (
+                                <div className="flex-1 flex flex-col items-center justify-center py-24 rounded-[20px] border border-dashed border-[#455230]/18 dark:border-[#D6DEC5]/16 bg-[#F4F4E6]/50 dark:bg-[#252D1C]/40 text-center px-6">
+                                    <BookOpen className="w-10 h-10 stroke-[1.4] text-[#637545]/70 dark:text-[#7B8E5C] mb-3" />
+                                    <p className="text-base font-medium text-[#455230] dark:text-[#D6DEC5]">
+                                        Belum ada buku tersimpan
+                                    </p>
+                                    <p className="mt-1 text-sm text-[#637545] dark:text-[#D6DEC5]/65">
+                                        Unggah berkas PDF atau Markdown untuk membacanya langsung di sini.
+                                    </p>
+                                </div>
+                            ) : (
+                                <div
+                                    className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"
+                                    style={{ direction: 'rtl' }}
+                                >
+                                    {books.map((book, idx) => {
+                                        const palette =
+                                            ARCHIVE_CARD_PALETTES[idx % ARCHIVE_CARD_PALETTES.length];
                                         return (
-                                            acc +
-                                            (val !== null &&
-                                            val !== undefined &&
-                                            String(val).trim() !== ''
-                                                ? 1
-                                                : 0)
-                                        );
-                                    }, 0);
-                                    const remainingCount = Math.max(
-                                        0,
-                                        item.questions.length - answeredCount
-                                    );
-
-                                    return (
-                                        <article
-                                            key={item.id}
-                                            style={{
-                                                direction: 'ltr',
-                                                boxShadow: isDark ? palette.shadowDark : palette.shadowLight,
-                                                borderColor: palette.accentBorder,
-                                            }}
-                                            className="relative overflow-hidden rounded-3xl border bg-[#F4F4E6]/95 dark:bg-[#252D1C]/95 backdrop-blur-sm min-h-[196px] p-6 flex flex-col justify-between transition-transform duration-200 hover:-translate-y-1"
-                                        >
-                                            {/* Linear gradient from bottom (0%) to half card height (50%) fading to transparent */}
-                                            <div
-                                                aria-hidden="true"
-                                                className="pointer-events-none absolute inset-0"
+                                            <button
+                                                key={book.id}
+                                                type="button"
+                                                onClick={() => setOpenedBookId(book.id)}
                                                 style={{
-                                                    background: `linear-gradient(to top, ${palette.gradientBottom} 0%, ${palette.gradientMid} 24%, rgba(255, 255, 255, 0) 50%)`,
+                                                    direction: 'ltr',
+                                                    boxShadow: isDark ? palette.shadowDark : palette.shadowLight,
+                                                    borderColor: palette.accentBorder,
                                                 }}
-                                            />
+                                                className="group relative overflow-hidden text-left rounded-[18px] border bg-[#F4F4E6] dark:bg-[#252D1C] min-h-[184px] p-6 flex flex-col justify-between transition-[transform,border-color,background-color] duration-150 hover:-translate-y-0.5 hover:bg-[#F7F7EC] dark:hover:bg-[#2A3320] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#637545] dark:focus-visible:ring-[#7B8E5C]"
+                                            >
+                                                <div
+                                                    aria-hidden="true"
+                                                    className="pointer-events-none absolute inset-0"
+                                                    style={{
+                                                        background: `linear-gradient(to top, ${palette.gradientBottom} 0%, ${palette.gradientMid} 24%, rgba(255, 255, 255, 0) 48%)`,
+                                                    }}
+                                                />
 
-                                            <div className="relative z-10 min-w-0">
-                                                <h2
-                                                    className="text-lg font-bold text-[#455230] dark:text-[#D6DEC5] leading-snug line-clamp-2 break-words"
-                                                    title={item.subject}
-                                                >
-                                                    {item.subject}
-                                                </h2>
-                                                <p className="mt-1.5 text-sm font-semibold tabular-nums text-[#637545] dark:text-[#D6DEC5]/80">
-                                                    {isUngraded
-                                                        ? `Sisa ${remainingCount} soal belum dikerjakan`
-                                                        : `Nilai ${item.finalScore}`}
-                                                </p>
-                                            </div>
+                                                <div className="relative z-10 min-w-0">
+                                                    <h3
+                                                        className="text-[19px] font-bold text-[#455230] dark:text-[#D6DEC5] leading-snug line-clamp-3 break-words"
+                                                        title={book.name}
+                                                    >
+                                                        {book.name}
+                                                    </h3>
+                                                </div>
 
-                                            <div className="relative z-10 flex items-center justify-end gap-2.5 pt-6">
-                                                <button
-                                                    type="button"
-                                                    style={{ animationDelay: `${160 + Math.min(idx, 7) * 45}ms` }}
-                                                    onClick={() => handleRetakeArchive(item)}
-                                                    title={isUngraded ? 'Lanjutkan Mengerjakan' : 'Kerjakan Ulang'}
-                                                    aria-label={`${isUngraded ? 'Lanjutkan' : 'Kerjakan ulang'} ${item.subject}`}
-                                                    className="intro-swipe-utd w-10 h-10 rounded-full bg-[#EBEBD8]/90 dark:bg-[#161A11]/85 hover:bg-[#455230] hover:text-[#EBEBD8] dark:hover:bg-[#7B8E5C] dark:hover:text-[#161A11] text-[#455230] dark:text-[#D6DEC5] flex items-center justify-center shadow-sm transition-colors cursor-pointer"
-                                                >
-                                                    <Play className="w-4 h-4 fill-current" />
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    disabled={isUngraded}
-                                                    style={{ animationDelay: `${210 + Math.min(idx, 7) * 45}ms` }}
-                                                    onClick={() => onViewArchiveResult(item)}
-                                                    title={isUngraded ? 'Belum dinilai' : 'Lihat Hasil'}
-                                                    aria-label={`Lihat hasil ${item.subject}`}
-                                                    className="intro-swipe-utd w-10 h-10 rounded-full bg-[#EBEBD8]/90 dark:bg-[#161A11]/85 hover:bg-[#637545] hover:text-[#EBEBD8] dark:hover:bg-[#D6DEC5] dark:hover:text-[#161A11] text-[#455230] dark:text-[#D6DEC5] flex items-center justify-center shadow-sm transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-[#EBEBD8]/90 disabled:hover:text-[#455230] dark:disabled:hover:bg-[#161A11]/85 dark:disabled:hover:text-[#D6DEC5]"
-                                                >
-                                                    <BarChart3 className="w-4 h-4" />
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    style={{ animationDelay: `${260 + Math.min(idx, 7) * 45}ms` }}
-                                                    onClick={() =>
-                                                        setPendingDelete({
-                                                            kind: 'archive',
-                                                            id: item.id,
-                                                            label: item.subject,
-                                                        })
-                                                    }
-                                                    title="Hapus"
-                                                    aria-label={`Hapus ${item.subject}`}
-                                                    className="intro-swipe-utd w-10 h-10 rounded-full bg-[#EBEBD8]/90 dark:bg-[#161A11]/85 hover:bg-rose-600 hover:text-white dark:hover:bg-rose-500 text-[#455230] dark:text-[#D6DEC5] flex items-center justify-center shadow-sm transition-colors cursor-pointer"
-                                                >
-                                                    <Trash2 className="w-4 h-4" />
-                                                </button>
-                                            </div>
-                                        </article>
-                                    );
-                                })}
+                                                <div className="relative z-10 pt-4 mt-5 border-t border-[#455230]/8 dark:border-[#D6DEC5]/10 flex items-center justify-between">
+                                                    <span className="text-xs font-semibold text-[#637545] dark:text-[#7B8E5C]">
+                                                        {book.type === 'pdf' ? 'PDF' : 'Markdown'}
+                                                    </span>
+                                                    <BookOpen className="w-4 h-4 stroke-[1.6] text-[#637545]/75 dark:text-[#D6DEC5]/60 group-hover:text-[#455230] dark:group-hover:text-[#D6DEC5] transition-colors duration-150" />
+                                                </div>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </section>
+                    )}
+
+                    {/* 3. ARSIP BELAJARSOAL DASHBOARD */}
+                    {activeView === 'arsip' && (
+                        <section
+                            key="panel-arsip"
+                            className="flex-1 flex flex-col gap-6 dashboard-panel-enter"
+                            aria-label="Arsip BelajarSoal"
+                        >
+                            <div className="flex items-baseline justify-between gap-4">
+                                <div className="flex items-baseline gap-3">
+                                    <h2 className="text-2xl font-bold text-[#455230] dark:text-[#D6DEC5]">
+                                        Arsip BelajarSoal
+                                    </h2>
+                                    {archives.length > 0 && (
+                                        <span className="text-sm text-[#637545] dark:text-[#D6DEC5]/65 tabular-nums">
+                                            {archives.length} paket soal
+                                        </span>
+                                    )}
+                                </div>
                             </div>
-                        )}
-                    </section>
-                )}
+
+                            {archives.length === 0 ? (
+                                <div className="flex-1 flex flex-col items-center justify-center py-24 text-center rounded-[20px] border border-dashed border-[#455230]/18 dark:border-[#D6DEC5]/16 bg-[#F4F4E6]/50 dark:bg-[#252D1C]/40 px-6">
+                                    <Folder className="w-10 h-10 stroke-[1.4] text-[#637545]/70 dark:text-[#7B8E5C] mb-3" />
+                                    <p className="text-base font-medium text-[#455230] dark:text-[#D6DEC5]">
+                                        Arsip BelajarSoal masih kosong
+                                    </p>
+                                    <p className="mt-1 text-sm text-[#637545] dark:text-[#D6DEC5]/65">
+                                        Paket soal yang pernah dikerjakan atau disimpan akan tampil di sini.
+                                    </p>
+                                </div>
+                            ) : (
+                                <div
+                                    className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"
+                                    style={{ direction: 'rtl' }}
+                                >
+                                    {archives.map((item, idx) => {
+                                        const palette =
+                                            ARCHIVE_CARD_PALETTES[
+                                                (typeof item.colorIndex === 'number'
+                                                    ? item.colorIndex
+                                                    : idx) % ARCHIVE_CARD_PALETTES.length
+                                            ];
+                                        const isUngraded =
+                                            item.finalScore === null || item.finalScore === undefined;
+                                        const savedDraftAnswers =
+                                            item.draftState?.answers ?? item.answers ?? [];
+                                        const answeredCount = item.questions.reduce((acc, _q, qIdx) => {
+                                            const val = savedDraftAnswers[qIdx];
+                                            return (
+                                                acc +
+                                                (val !== null &&
+                                                val !== undefined &&
+                                                String(val).trim() !== ''
+                                                    ? 1
+                                                    : 0)
+                                            );
+                                        }, 0);
+                                        const remainingCount = Math.max(
+                                            0,
+                                            item.questions.length - answeredCount
+                                        );
+
+                                        return (
+                                            <article
+                                                key={item.id}
+                                                style={{
+                                                    direction: 'ltr',
+                                                    boxShadow: isDark ? palette.shadowDark : palette.shadowLight,
+                                                    borderColor: palette.accentBorder,
+                                                }}
+                                                className="relative overflow-hidden rounded-[18px] border bg-[#F4F4E6] dark:bg-[#252D1C] min-h-[192px] p-6 flex flex-col justify-between transition-[transform,border-color] duration-150 hover:-translate-y-0.5"
+                                            >
+                                                <div
+                                                    aria-hidden="true"
+                                                    className="pointer-events-none absolute inset-0"
+                                                    style={{
+                                                        background: `linear-gradient(to top, ${palette.gradientBottom} 0%, ${palette.gradientMid} 24%, rgba(255, 255, 255, 0) 48%)`,
+                                                    }}
+                                                />
+
+                                                <div className="relative z-10 min-w-0">
+                                                    <h3
+                                                        className="text-[19px] font-bold text-[#455230] dark:text-[#D6DEC5] leading-snug line-clamp-2 break-words"
+                                                        title={item.subject}
+                                                    >
+                                                        {item.subject}
+                                                    </h3>
+                                                    <p className="mt-2 text-sm font-medium tabular-nums text-[#637545] dark:text-[#D6DEC5]/80">
+                                                        {isUngraded
+                                                            ? `Sisa ${remainingCount} soal belum dikerjakan`
+                                                            : `Nilai ${item.finalScore}`}
+                                                    </p>
+                                                </div>
+
+                                                <div className="relative z-10 flex items-center justify-between gap-3 pt-4 mt-5 border-t border-[#455230]/8 dark:border-[#D6DEC5]/10">
+                                                    <span className="text-xs font-medium text-[#637545]/85 dark:text-[#D6DEC5]/60 tabular-nums whitespace-nowrap">
+                                                        {item.questions.length} soal
+                                                    </span>
+                                                    <div className="flex items-center gap-2">
+                                                        <button
+                                                            type="button"
+                                                            style={{ animationDelay: `${140 + Math.min(idx, 7) * 40}ms` }}
+                                                            onClick={() => handleRetakeArchive(item)}
+                                                            title={isUngraded ? 'Lanjutkan Mengerjakan' : 'Kerjakan Ulang'}
+                                                            aria-label={`${isUngraded ? 'Lanjutkan' : 'Kerjakan ulang'} ${item.subject}`}
+                                                            className="intro-swipe-utd w-9 h-9 rounded-xl bg-[#EBEBD8] dark:bg-[#161A11]/80 border border-[#455230]/10 dark:border-[#D6DEC5]/12 hover:bg-[#455230] hover:border-[#455230] hover:text-[#EBEBD8] dark:hover:bg-[#7B8E5C] dark:hover:border-[#7B8E5C] dark:hover:text-[#161A11] text-[#455230] dark:text-[#D6DEC5] flex items-center justify-center transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#637545] dark:focus-visible:ring-[#7B8E5C]"
+                                                        >
+                                                            <Play className="w-4 h-4 fill-current" />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            disabled={isUngraded}
+                                                            style={{ animationDelay: `${190 + Math.min(idx, 7) * 40}ms` }}
+                                                            onClick={() => onViewArchiveResult(item)}
+                                                            title={isUngraded ? 'Belum dinilai' : 'Lihat Hasil'}
+                                                            aria-label={`Lihat hasil ${item.subject}`}
+                                                            className="intro-swipe-utd w-9 h-9 rounded-xl bg-[#EBEBD8] dark:bg-[#161A11]/80 border border-[#455230]/10 dark:border-[#D6DEC5]/12 hover:bg-[#637545] hover:border-[#637545] hover:text-[#EBEBD8] dark:hover:bg-[#D6DEC5] dark:hover:border-[#D6DEC5] dark:hover:text-[#161A11] text-[#455230] dark:text-[#D6DEC5] flex items-center justify-center transition-colors duration-150 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-[#EBEBD8] disabled:hover:border-[#455230]/10 disabled:hover:text-[#455230] dark:disabled:hover:bg-[#161A11]/80 dark:disabled:hover:border-[#D6DEC5]/12 dark:disabled:hover:text-[#D6DEC5] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#637545] dark:focus-visible:ring-[#7B8E5C]"
+                                                        >
+                                                            <BarChart3 className="w-4 h-4 stroke-[1.75]" />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            style={{ animationDelay: `${240 + Math.min(idx, 7) * 40}ms` }}
+                                                            onClick={() =>
+                                                                setPendingDelete({
+                                                                    kind: 'archive',
+                                                                    id: item.id,
+                                                                    label: item.subject,
+                                                                })
+                                                            }
+                                                            title="Hapus"
+                                                            aria-label={`Hapus ${item.subject}`}
+                                                            className="intro-swipe-utd w-9 h-9 rounded-xl bg-[#EBEBD8] dark:bg-[#161A11]/80 border border-[#455230]/10 dark:border-[#D6DEC5]/12 hover:bg-rose-600 hover:border-rose-600 hover:text-white dark:hover:bg-rose-500 dark:hover:border-rose-500 text-[#455230] dark:text-[#D6DEC5] flex items-center justify-center transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+                                                        >
+                                                            <Trash2 className="w-4 h-4 stroke-[1.75]" />
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </article>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </section>
+                    )}
+                </div>
             </main>
 
             <ConfirmationModal

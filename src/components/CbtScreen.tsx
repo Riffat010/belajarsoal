@@ -654,23 +654,23 @@ const CbtScreen: React.FC<CbtScreenProps> = ({
 
             if (activeReference.type === 'table') {
                 return (
-                    <div className="flex items-center gap-2 text-[#455230] dark:text-[#D6DEC5] font-bold text-sm">
-                        <Table className="w-4 h-4 text-[#637545] dark:text-[#7B8E5C]" />
+                    <div className="flex items-center gap-2 text-[#455230] dark:text-[#D6DEC5] font-semibold text-sm">
+                        <Table className="w-4 h-4 stroke-[1.7] text-[#637545] dark:text-[#7B8E5C]" />
                         <span>Tabel untuk No. {rangeStr}</span>
                     </div>
                 );
             }
             if (activeReference.type === 'diagram' || activeReference.type === 'image') {
                 return (
-                    <div className="flex items-center gap-2 text-[#455230] dark:text-[#D6DEC5] font-bold text-sm">
-                        <ImageIcon className="w-4 h-4 text-[#637545] dark:text-[#7B8E5C]" />
+                    <div className="flex items-center gap-2 text-[#455230] dark:text-[#D6DEC5] font-semibold text-sm">
+                        <ImageIcon className="w-4 h-4 stroke-[1.7] text-[#637545] dark:text-[#7B8E5C]" />
                         <span>Gambar untuk No. {rangeStr}</span>
                     </div>
                 );
             }
             return (
-                <div className="flex items-center gap-2 text-[#455230] dark:text-[#D6DEC5] font-bold text-sm">
-                    <FileSpreadsheet className="w-4 h-4 text-[#637545] dark:text-[#7B8E5C]" />
+                <div className="flex items-center gap-2 text-[#455230] dark:text-[#D6DEC5] font-semibold text-sm">
+                    <FileSpreadsheet className="w-4 h-4 stroke-[1.7] text-[#637545] dark:text-[#7B8E5C]" />
                     <span>Teks untuk No. {rangeStr}</span>
                 </div>
             );
@@ -678,8 +678,8 @@ const CbtScreen: React.FC<CbtScreenProps> = ({
 
         if (currentQuestion.latexTable && currentQuestion.latexTable !== 'null') {
             return (
-                <div className="flex items-center gap-2 text-[#455230] dark:text-[#D6DEC5] font-bold text-sm">
-                    <Table className="w-4 h-4 text-[#637545] dark:text-[#7B8E5C]" />
+                <div className="flex items-center gap-2 text-[#455230] dark:text-[#D6DEC5] font-semibold text-sm">
+                    <Table className="w-4 h-4 stroke-[1.7] text-[#637545] dark:text-[#7B8E5C]" />
                     <span>Tabel No. {currentQuestionIndex + 1}</span>
                 </div>
             );
@@ -687,8 +687,8 @@ const CbtScreen: React.FC<CbtScreenProps> = ({
 
         if (effectiveDiagram || (currentTikzCode && !failedTikzMap[currentTikzCode])) {
             return (
-                <div className="flex items-center gap-2 text-[#455230] dark:text-[#D6DEC5] font-bold text-sm">
-                    <ImageIcon className="w-4 h-4 text-[#637545] dark:text-[#7B8E5C]" />
+                <div className="flex items-center gap-2 text-[#455230] dark:text-[#D6DEC5] font-semibold text-sm">
+                    <ImageIcon className="w-4 h-4 stroke-[1.7] text-[#637545] dark:text-[#7B8E5C]" />
                     <span>Gambar No. {currentQuestionIndex + 1}</span>
                 </div>
             );
@@ -701,8 +701,8 @@ const CbtScreen: React.FC<CbtScreenProps> = ({
         if (!hasStimulus) return null;
 
         return (
-            <div className="bg-[#EBEBD8]/80 dark:bg-[#161A11]/70 rounded-[24px] p-4 sm:p-5 max-h-[42vh] overflow-y-auto flex flex-col gap-3.5">
-                <div className="pb-1">
+            <div className="bg-[#EBEBD8]/75 dark:bg-[#161A11]/55 border border-[#455230]/10 dark:border-[#D6DEC5]/10 rounded-[14px] p-4 sm:p-5 max-h-[42vh] overflow-y-auto flex flex-col gap-3.5">
+                <div className="pb-2 border-b border-[#455230]/10 dark:border-[#D6DEC5]/10">
                     {renderStimulusTitle()}
                 </div>
 
@@ -710,7 +710,7 @@ const CbtScreen: React.FC<CbtScreenProps> = ({
                     {activeReference && activeReference.content && (
                         <div className="w-full">
                             {activeReference.type === 'text' && (
-                                <div className="prose dark:prose-invert max-w-none text-[#455230] dark:text-[#D6DEC5] font-serif leading-relaxed text-sm sm:text-base">
+                                <div className="prose dark:prose-invert max-w-[68ch] text-[#455230] dark:text-[#D6DEC5] font-serif leading-[1.75] text-sm sm:text-base">
                                     <MathJaxComponent
                                         content={activeReference.content}
                                         highlights={
@@ -735,7 +735,7 @@ const CbtScreen: React.FC<CbtScreenProps> = ({
                                 <div className="flex flex-col items-center">
                                     {effectiveRefContent ? (
                                         <div
-                                            className="relative cursor-zoom-in hover:opacity-95 transition-opacity group flex justify-center bg-white/95 p-3 rounded-2xl shadow-sm"
+                                            className="relative cursor-zoom-in hover:opacity-95 transition-opacity group flex justify-center bg-white p-3 rounded-xl border border-[#455230]/10"
                                             onClick={() => setIsModalOpen(true)}
                                         >
                                             {effectiveRefContent.startsWith('data:image') ||
@@ -743,7 +743,7 @@ const CbtScreen: React.FC<CbtScreenProps> = ({
                                                 <img
                                                     src={effectiveRefContent}
                                                     alt="Gambar Soal"
-                                                    className="w-auto h-auto max-h-[250px] object-contain rounded-xl"
+                                                    className="w-auto h-auto max-h-[250px] object-contain rounded-lg"
                                                 />
                                             ) : (
                                                 <div
@@ -751,13 +751,13 @@ const CbtScreen: React.FC<CbtScreenProps> = ({
                                                     className="w-full h-auto [&>svg]:w-full [&>svg]:h-auto [&>svg]:max-h-[250px] [&>svg]:mx-auto"
                                                 />
                                             )}
-                                            <div className="absolute bottom-2 right-2 bg-[#161A11]/90 text-[#D6DEC5] text-[10px] px-2.5 py-1 rounded-full pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 font-medium">
+                                            <div className="absolute bottom-2 right-2 bg-[#161A11]/90 text-[#D6DEC5] text-[11px] px-2.5 py-1 rounded-lg pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 font-medium">
                                                 <ZoomIn className="w-3 h-3" /> Perbesar
                                             </div>
                                         </div>
                                     ) : currentRefTikzCode && !failedTikzMap[currentRefTikzCode] ? (
-                                        <div className="w-full py-8 flex items-center justify-center bg-[#F4F4E6] dark:bg-[#252D1C] rounded-2xl">
-                                            <div className="w-6 h-6 border-2 border-[#637545] dark:border-[#7B8E5C] border-t-transparent rounded-full animate-spin" />
+                                        <div className="w-full py-8 flex items-center justify-center bg-[#F4F4E6] dark:bg-[#252D1C] rounded-xl border border-[#455230]/10 dark:border-[#D6DEC5]/10">
+                                            <div className="w-5 h-5 border-2 border-[#637545] dark:border-[#7B8E5C] border-t-transparent rounded-full animate-spin" />
                                         </div>
                                     ) : null}
                                 </div>
@@ -768,14 +768,14 @@ const CbtScreen: React.FC<CbtScreenProps> = ({
                     {effectiveDiagram ? (
                         <div className="w-full flex justify-center">
                             <div
-                                className="relative cursor-zoom-in hover:opacity-95 transition-opacity group flex justify-center bg-white/95 p-3 rounded-2xl shadow-sm"
+                                className="relative cursor-zoom-in hover:opacity-95 transition-opacity group flex justify-center bg-white p-3 rounded-xl border border-[#455230]/10"
                                 onClick={() => setIsModalOpen(true)}
                             >
                                 {effectiveDiagram.startsWith('data:image') || effectiveDiagram.startsWith('http') ? (
                                     <img
                                         src={effectiveDiagram}
                                         alt="Gambar Soal"
-                                        className="w-auto h-auto max-h-[250px] object-contain rounded-xl"
+                                        className="w-auto h-auto max-h-[250px] object-contain rounded-lg"
                                     />
                                 ) : (
                                     <div
@@ -783,14 +783,14 @@ const CbtScreen: React.FC<CbtScreenProps> = ({
                                         className="w-full h-auto [&>svg]:w-full [&>svg]:h-auto [&>svg]:max-h-[250px] [&>svg]:mx-auto"
                                     />
                                 )}
-                                <div className="absolute bottom-2 right-2 bg-[#161A11]/90 text-[#D6DEC5] text-[10px] px-2.5 py-1 rounded-full pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 font-medium">
+                                <div className="absolute bottom-2 right-2 bg-[#161A11]/90 text-[#D6DEC5] text-[11px] px-2.5 py-1 rounded-lg pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 font-medium">
                                     <ZoomIn className="w-3 h-3" /> {t.zoomDiagram}
                                 </div>
                             </div>
                         </div>
                     ) : currentTikzCode && !failedTikzMap[currentTikzCode] ? (
-                        <div className="w-full py-8 flex items-center justify-center bg-[#F4F4E6] dark:bg-[#252D1C] rounded-2xl">
-                            <div className="w-6 h-6 border-2 border-[#637545] dark:border-[#7B8E5C] border-t-transparent rounded-full animate-spin" />
+                        <div className="w-full py-8 flex items-center justify-center bg-[#F4F4E6] dark:bg-[#252D1C] rounded-xl border border-[#455230]/10 dark:border-[#D6DEC5]/10">
+                            <div className="w-5 h-5 border-2 border-[#637545] dark:border-[#7B8E5C] border-t-transparent rounded-full animate-spin" />
                         </div>
                     ) : null}
 
@@ -802,46 +802,53 @@ const CbtScreen: React.FC<CbtScreenProps> = ({
         );
     };
 
+    const progressPercent = questions.length > 0 ? ((currentQuestionIndex + 1) / questions.length) * 100 : 0;
+
     return (
         <div className="h-screen w-screen overflow-hidden bg-[#EBEBD8] dark:bg-[#161A11] text-[#455230] dark:text-[#D6DEC5] flex flex-col font-sans">
-            {/* 1. AIRY MATERIAL YOU TOP BAR */}
-            <header className="h-16 shrink-0 bg-[#EBEBD8]/85 dark:bg-[#161A11]/85 backdrop-blur-md z-30 px-4 sm:px-6 flex justify-between items-center">
-                <div className="flex items-center gap-3">
+            {/* 1. CLEAN CBT WORKSPACE TOP BAR */}
+            <header className="relative h-16 shrink-0 bg-[#EBEBD8]/92 dark:bg-[#161A11]/92 backdrop-blur-md border-b border-[#455230]/10 dark:border-[#D6DEC5]/10 z-30 px-4 sm:px-6 flex justify-between items-center gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
                     <button
                         onClick={() => setIsPaused(!isPaused)}
-                        className="p-2.5 rounded-full bg-[#F4F4E6] hover:bg-[#E5E7D3] dark:bg-[#252D1C] dark:hover:bg-[#7B8E5C]/30 text-[#455230] dark:text-[#D6DEC5] shadow-[0_1px_6px_rgba(69,82,48,0.06)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.2)] transition-colors cursor-pointer"
+                        className="w-9 h-9 rounded-xl bg-[#F4F4E6] hover:bg-[#E5E7D3] dark:bg-[#252D1C] dark:hover:bg-[#7B8E5C]/25 border border-[#455230]/12 dark:border-[#D6DEC5]/12 text-[#455230] dark:text-[#D6DEC5] flex items-center justify-center transition-colors duration-150 cursor-pointer shrink-0"
                         title={isPaused ? t.resumeExam : t.pauseExam}
                     >
                         {isPaused ? <Play className="w-4 h-4 fill-current" /> : <Pause className="w-4 h-4 fill-current" />}
                     </button>
+
                     <div
-                        className={`flex items-center gap-1.5 font-mono text-base sm:text-lg font-bold px-4 py-1.5 rounded-full shadow-[0_1px_6px_rgba(69,82,48,0.06)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.2)] tabular-nums ${
+                        className={`h-9 px-3.5 rounded-xl border flex items-center gap-2 font-mono text-sm sm:text-base font-semibold tabular-nums shrink-0 ${
                             isTimedOut
-                                ? 'bg-rose-100/90 text-rose-800 dark:bg-rose-950/70 dark:text-rose-200'
-                                : 'bg-[#F4F4E6] text-[#455230] dark:bg-[#252D1C] dark:text-[#D6DEC5]'
+                                ? 'bg-rose-100/90 border-rose-300/70 text-rose-800 dark:bg-rose-950/60 dark:border-rose-800/60 dark:text-rose-200'
+                                : 'bg-[#F4F4E6] border-[#455230]/12 text-[#455230] dark:bg-[#252D1C] dark:border-[#D6DEC5]/12 dark:text-[#D6DEC5]'
                         }`}
                     >
-                        <Clock className="w-4 h-4 text-[#637545] dark:text-[#7B8E5C]" />
+                        <Clock className="w-4 h-4 stroke-[1.7] text-[#637545] dark:text-[#7B8E5C]" />
                         <span>{displayedTime}</span>
                     </div>
+
+                    <span className="hidden md:inline-block text-sm font-medium text-[#637545] dark:text-[#D6DEC5]/70 tabular-nums pl-1 truncate">
+                        {t.questionCounter(currentQuestionIndex + 1, questions.length)}
+                    </span>
                 </div>
 
-                <div className="flex items-center gap-2 sm:gap-2.5">
+                <div className="flex items-center gap-2">
                     <button
                         type="button"
                         onClick={handleCopyExamJson}
-                        className="flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-colors bg-[#F4F4E6] text-[#455230] hover:bg-[#E5E7D3] dark:bg-[#252D1C] dark:text-[#D6DEC5] dark:hover:bg-[#7B8E5C]/30 shadow-[0_1px_6px_rgba(69,82,48,0.06)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.2)] cursor-pointer"
+                        className="h-9 px-3 rounded-xl text-xs sm:text-sm font-medium transition-colors duration-150 bg-[#F4F4E6] text-[#455230] hover:bg-[#E5E7D3] dark:bg-[#252D1C] dark:text-[#D6DEC5] dark:hover:bg-[#7B8E5C]/25 border border-[#455230]/12 dark:border-[#D6DEC5]/12 flex items-center gap-1.5 cursor-pointer"
                         title={language === 'en' ? 'Copy Exam JSON' : 'Salin JSON Soal'}
                     >
                         {isJsonCopied ? (
                             <>
-                                <Check className="w-4 h-4 text-[#637545] dark:text-[#7B8E5C]" />
-                                <span className="hidden md:inline">{language === 'en' ? 'Copied!' : 'Tersalin!'}</span>
+                                <Check className="w-4 h-4 stroke-[1.8] text-[#637545] dark:text-[#7B8E5C]" />
+                                <span className="hidden md:inline">{language === 'en' ? 'Copied' : 'Tersalin'}</span>
                                 <span className="md:hidden">OK</span>
                             </>
                         ) : (
                             <>
-                                <Copy className="w-4 h-4 text-[#637545] dark:text-[#7B8E5C]" />
+                                <Copy className="w-4 h-4 stroke-[1.7] text-[#637545] dark:text-[#7B8E5C]" />
                                 <span className="hidden md:inline">{language === 'en' ? 'Copy JSON' : 'Salin JSON'}</span>
                                 <span className="md:hidden">JSON</span>
                             </>
@@ -851,84 +858,86 @@ const CbtScreen: React.FC<CbtScreenProps> = ({
                     <button
                         onClick={handleOpenLatexModal}
                         disabled={isDownloadingLatex}
-                        className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-colors shadow-[0_1px_6px_rgba(69,82,48,0.06)] cursor-pointer ${
+                        className={`h-9 px-3.5 rounded-xl text-xs sm:text-sm font-semibold transition-colors duration-150 flex items-center gap-1.5 cursor-pointer ${
                             isDownloadingLatex
                                 ? 'bg-[#E5E7D3] text-[#9BA685] dark:bg-[#252D1C]/50 dark:text-[#D6DEC5]/45 cursor-not-allowed'
-                                : 'bg-[#637545] text-[#EBEBD8] hover:bg-[#455230] dark:bg-[#7B8E5C] dark:text-[#161A11] dark:hover:bg-[#D6DEC5] dark:hover:text-[#161A11]'
+                                : 'bg-[#637545] text-[#EBEBD8] hover:bg-[#455230] dark:bg-[#7B8E5C] dark:text-[#161A11] dark:hover:bg-[#D6DEC5]'
                         }`}
                         title={t.exportLatex}
                     >
-                        <FileCode className="w-4 h-4" />
+                        <FileCode className="w-4 h-4 stroke-[1.7]" />
                         <span className="hidden md:inline">
                             {isDownloadingLatex ? t.exportLatexProcessing : t.exportLatex}
                         </span>
                         <span className="md:hidden">LaTeX</span>
                     </button>
 
-                    <span className="text-xs sm:text-sm text-[#637545] dark:text-[#D6DEC5]/80 font-bold hidden lg:block ml-1 tabular-nums">
-                        {t.questionCounter(currentQuestionIndex + 1, questions.length)}
-                    </span>
-
                     <LanguageToggle />
 
                     {startData?.useDesmos && (
                         <button
                             onClick={() => setIsDesmosOpen(!isDesmosOpen)}
-                            className={`p-2.5 rounded-full transition-colors shadow-[0_1px_6px_rgba(69,82,48,0.06)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.2)] cursor-pointer ${
+                            className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors duration-150 cursor-pointer ${
                                 isDesmosOpen
-                                    ? 'bg-[#455230] text-[#EBEBD8] dark:bg-[#7B8E5C] dark:text-[#161A11]'
-                                    : 'bg-[#F4F4E6] hover:bg-[#E5E7D3] dark:bg-[#252D1C] dark:hover:bg-[#7B8E5C]/30 text-[#455230] dark:text-[#D6DEC5]'
+                                    ? 'bg-[#455230] border-[#455230] text-[#EBEBD8] dark:bg-[#7B8E5C] dark:border-[#7B8E5C] dark:text-[#161A11]'
+                                    : 'bg-[#F4F4E6] hover:bg-[#E5E7D3] border-[#455230]/12 text-[#455230] dark:bg-[#252D1C] dark:hover:bg-[#7B8E5C]/25 dark:border-[#D6DEC5]/12 dark:text-[#D6DEC5]'
                             }`}
                             title={t.desmosCalculatorTitle}
                         >
-                            <LineChart className="w-4 h-4" />
+                            <LineChart className="w-4 h-4 stroke-[1.7]" />
                         </button>
                     )}
 
                     <button
                         onClick={() => setIsSidenavOpen(true)}
-                        className="p-2.5 rounded-full bg-[#F4F4E6] hover:bg-[#E5E7D3] dark:bg-[#252D1C] dark:hover:bg-[#7B8E5C]/30 text-[#455230] dark:text-[#D6DEC5] transition-colors shadow-[0_1px_6px_rgba(69,82,48,0.06)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.2)] cursor-pointer"
+                        className="w-9 h-9 rounded-xl bg-[#F4F4E6] hover:bg-[#E5E7D3] dark:bg-[#252D1C] dark:hover:bg-[#7B8E5C]/25 border border-[#455230]/12 dark:border-[#D6DEC5]/12 text-[#455230] dark:text-[#D6DEC5] flex items-center justify-center transition-colors duration-150 cursor-pointer"
                         title={t.questionListTitle}
                     >
-                        <Menu className="w-4 h-4" />
+                        <Menu className="w-4 h-4 stroke-[1.7]" />
                     </button>
                 </div>
+
+                {/* Quiet 2px exam progress bar */}
+                <div
+                    className="absolute bottom-0 left-0 h-[2px] bg-[#637545] dark:bg-[#7B8E5C] transition-[width] duration-300 ease-out"
+                    style={{ width: `${progressPercent}%` }}
+                />
             </header>
 
             {/* Desmos Floating Overlay */}
             <div
-                className={`fixed top-20 right-4 w-[550px] max-w-[90vw] h-[450px] max-h-[70vh] z-40 bg-[#F4F4E6] dark:bg-[#252D1C] shadow-[0_18px_48px_rgba(22,26,17,0.34)] rounded-[28px] overflow-hidden flex-col resize-y min-h-[300px] ${
+                className={`fixed top-20 right-4 w-[550px] max-w-[90vw] h-[450px] max-h-[70vh] z-40 bg-[#F4F4E6] dark:bg-[#252D1C] border border-[#455230]/15 dark:border-[#D6DEC5]/15 shadow-[0_18px_48px_rgba(22,26,17,0.24)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.5)] rounded-[20px] overflow-hidden flex-col resize-y min-h-[300px] ${
                     isDesmosOpen && startData?.useDesmos ? 'flex' : 'hidden'
                 }`}
             >
-                <div className="bg-[#E5E7D3] dark:bg-[#161A11]/75 px-5 py-3.5 flex justify-between items-center">
-                    <span className="font-bold text-sm text-[#455230] dark:text-[#D6DEC5]">
+                <div className="bg-[#E5E7D3] dark:bg-[#161A11]/75 border-b border-[#455230]/10 dark:border-[#D6DEC5]/10 px-4 py-3 flex justify-between items-center">
+                    <span className="font-semibold text-sm text-[#455230] dark:text-[#D6DEC5]">
                         {t.desmosCalculatorTitle}
                     </span>
                     <button
                         onClick={() => setIsDesmosOpen(false)}
-                        className="text-[#637545] hover:text-rose-600 dark:text-[#D6DEC5]/80 dark:hover:text-rose-400 transition-colors cursor-pointer"
+                        className="w-8 h-8 rounded-lg flex items-center justify-center text-[#637545] hover:text-rose-700 hover:bg-[#F4F4E6]/60 dark:text-[#D6DEC5]/75 dark:hover:text-rose-300 dark:hover:bg-[#252D1C] transition-colors duration-150 cursor-pointer"
                     >
-                        <X className="w-5 h-5" />
+                        <X className="w-4 h-4 stroke-[1.8]" />
                     </button>
                 </div>
                 <div ref={desmosRef} className="w-full flex-grow"></div>
             </div>
 
             {/* 2. SPLIT HORIZONTAL CONTENT AREA */}
-            <div className="flex-1 h-[calc(100vh-64px)] overflow-hidden p-3 sm:p-5 pt-1 sm:pt-2 flex flex-col lg:flex-row gap-4 sm:gap-5">
+            <div className="flex-1 h-[calc(100vh-64px)] overflow-hidden p-4 sm:p-5 flex flex-col lg:flex-row gap-4 sm:gap-5">
                 {/* LEFT PANEL: STIMULUS & QUESTION SHEET */}
-                <div className="flex-1 h-full overflow-y-auto rounded-[28px] p-5 sm:p-8 flex flex-col gap-5 bg-[#F4F4E6] dark:bg-[#252D1C] shadow-[0_6px_28px_rgba(69,82,48,0.05)] dark:shadow-[0_8px_30px_rgba(0,0,0,0.28)]">
-                    <div className="flex flex-wrap justify-between items-center gap-2 pb-2 shrink-0">
-                        <h2 className="text-lg font-bold text-[#455230] dark:text-[#D6DEC5] tracking-tight">
+                <div className="flex-1 h-full overflow-y-auto rounded-[20px] p-5 sm:p-7 flex flex-col gap-5 bg-[#F4F4E6] dark:bg-[#252D1C] border border-[#455230]/10 dark:border-[#D6DEC5]/10 shadow-[0_2px_14px_rgba(69,82,48,0.04)] dark:shadow-none">
+                    <div className="flex flex-wrap justify-between items-center gap-3 pb-4 border-b border-[#455230]/10 dark:border-[#D6DEC5]/10 shrink-0">
+                        <h2 className="text-lg font-semibold text-[#455230] dark:text-[#D6DEC5] tracking-tight tabular-nums">
                             {t.questionNumber(currentQuestionIndex + 1)}
                         </h2>
                         <div className="flex items-center gap-2">
                             <div
-                                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#E5E7D3]/85 dark:bg-[#161A11]/65"
+                                className="flex items-center gap-1.5 px-2.5 h-9 rounded-xl bg-[#EBEBD8]/80 dark:bg-[#161A11]/55 border border-[#455230]/10 dark:border-[#D6DEC5]/10"
                                 title={language === 'en' ? 'Highlighter' : 'Stabilo'}
                             >
-                                <Highlighter className="w-3.5 h-3.5 text-[#637545] dark:text-[#7B8E5C] mr-0.5 shrink-0" />
+                                <Highlighter className="w-3.5 h-3.5 stroke-[1.7] text-[#637545] dark:text-[#7B8E5C] mr-0.5 shrink-0" />
                                 {([
                                     {
                                         color: 'yellow' as const,
@@ -956,10 +965,10 @@ const CbtScreen: React.FC<CbtScreenProps> = ({
                                             aria-label={swatch.label}
                                             aria-pressed={isActive}
                                             title={swatch.label}
-                                            className={`w-5 h-5 rounded-full transition-transform cursor-pointer ${swatch.bg} ${
+                                            className={`w-4 h-4 rounded-full transition-[transform,opacity] duration-150 cursor-pointer ${swatch.bg} ${
                                                 isActive
                                                     ? 'ring-2 ring-[#455230] dark:ring-[#D6DEC5] scale-110'
-                                                    : 'hover:scale-105 opacity-90 hover:opacity-100'
+                                                    : 'opacity-85 hover:opacity-100'
                                             }`}
                                         />
                                     );
@@ -971,28 +980,28 @@ const CbtScreen: React.FC<CbtScreenProps> = ({
                                     aria-label={language === 'en' ? 'Erase highlight' : 'Hapus stabilo'}
                                     aria-pressed={activeHighlightTool === 'erase'}
                                     title={language === 'en' ? 'Erase highlight' : 'Hapus stabilo'}
-                                    className={`p-1 rounded-full transition-colors cursor-pointer ${
+                                    className={`w-6 h-6 rounded-lg flex items-center justify-center transition-colors duration-150 cursor-pointer ${
                                         activeHighlightTool === 'erase'
                                             ? 'bg-rose-200 text-rose-800 dark:bg-rose-900/70 dark:text-rose-200'
-                                            : 'text-[#637545] hover:text-[#455230] dark:text-[#D6DEC5]/80 dark:hover:text-[#D6DEC5]'
+                                            : 'text-[#637545] hover:text-[#455230] dark:text-[#D6DEC5]/75 dark:hover:text-[#D6DEC5]'
                                     }`}
                                 >
-                                    <Eraser className="w-3.5 h-3.5" />
+                                    <Eraser className="w-3.5 h-3.5 stroke-[1.7]" />
                                 </button>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => handleToggleDoubt(currentQuestionIndex)}
-                                className={`flex items-center gap-1.5 cursor-pointer select-none px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold transition-colors ${
+                                className={`h-9 px-3.5 rounded-xl border flex items-center gap-1.5 cursor-pointer select-none text-xs sm:text-sm font-medium transition-colors duration-150 ${
                                     doubtAnswers[currentQuestionIndex]
-                                        ? 'bg-amber-300/95 text-[#161A11] shadow-sm'
-                                        : 'bg-[#E5E7D3]/85 dark:bg-[#161A11]/65 text-[#455230] dark:text-[#D6DEC5]/85 hover:bg-amber-100 dark:hover:bg-amber-900/40'
+                                        ? 'bg-amber-200/90 border-amber-400/70 text-[#161A11] dark:bg-amber-400/90 dark:border-amber-300 dark:text-[#161A11]'
+                                        : 'bg-[#EBEBD8]/80 dark:bg-[#161A11]/55 border-[#455230]/10 dark:border-[#D6DEC5]/10 text-[#455230] dark:text-[#D6DEC5]/85 hover:bg-amber-100/70 dark:hover:bg-amber-900/30'
                                 }`}
                             >
                                 {doubtAnswers[currentQuestionIndex] ? (
-                                    <CheckSquare className="w-4 h-4 text-[#161A11] shrink-0" />
+                                    <CheckSquare className="w-4 h-4 stroke-[1.8] text-[#161A11] shrink-0" />
                                 ) : (
-                                    <Square className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                                    <Square className="w-4 h-4 stroke-[1.7] text-amber-600 dark:text-amber-400 shrink-0" />
                                 )}
                                 <span>{t.doubtFlag}</span>
                             </button>
@@ -1003,8 +1012,8 @@ const CbtScreen: React.FC<CbtScreenProps> = ({
                         {hasStimulus && renderStimulusContent()}
 
                         <div
-                            className={`text-base sm:text-lg leading-relaxed text-[#455230] dark:text-[#D6DEC5] font-serif min-w-0 ${
-                                isCurrentQuestionArabic ? 'text-right dir-rtl arabic-text' : 'text-left'
+                            className={`text-base sm:text-[17px] leading-[1.75] text-[#455230] dark:text-[#D6DEC5] font-serif max-w-[68ch] min-w-0 ${
+                                isCurrentQuestionArabic ? 'text-right dir-rtl arabic-text ml-auto' : 'text-left'
                             }`}
                         >
                             <MathJaxComponent
@@ -1024,10 +1033,10 @@ const CbtScreen: React.FC<CbtScreenProps> = ({
                 </div>
 
                 {/* RIGHT PANEL: CHOICES & NAVIGATION CONTROL */}
-                <div className="flex-1 h-full overflow-y-auto p-2 sm:p-4 flex flex-col justify-between gap-6">
+                <div className="flex-1 h-full overflow-y-auto px-1 sm:px-2 flex flex-col justify-between gap-6">
                     <div key={`q-right-${currentQuestionIndex}`} className="flex flex-col gap-3 question-stage-enter">
                         {currentQuestion.type === 'multiple-choice' ? (
-                            <div className="flex flex-col gap-3">
+                            <div className="flex flex-col gap-2.5">
                                 {currentQuestion.choices?.map((choice, i) => {
                                     const optionLetter = String.fromCharCode(65 + i);
                                     const isEliminated = !!eliminatedChoices[currentQuestionIndex]?.[i];
@@ -1040,7 +1049,7 @@ const CbtScreen: React.FC<CbtScreenProps> = ({
                                         .trim();
 
                                     return (
-                                        <div key={i} className="flex items-stretch gap-2.5">
+                                        <div key={i} className="flex items-stretch gap-2">
                                             <label
                                                 onClick={(e) => {
                                                     if (isEliminated || isTimedOut) {
@@ -1048,22 +1057,22 @@ const CbtScreen: React.FC<CbtScreenProps> = ({
                                                     }
                                                 }}
                                                 aria-disabled={isEliminated || isTimedOut}
-                                                className={`group relative flex-1 min-w-0 flex items-center p-4 rounded-[22px] transition-all duration-200 ${
+                                                className={`group relative flex-1 min-w-0 flex items-center p-4 rounded-[16px] border transition-[background-color,border-color,opacity] duration-150 ${
                                                     isEliminated
-                                                        ? 'bg-[#E5E7D3]/45 dark:bg-[#252D1C]/35 opacity-45 cursor-not-allowed select-none'
+                                                        ? 'bg-[#E5E7D3]/45 dark:bg-[#252D1C]/35 border-transparent opacity-45 cursor-not-allowed select-none'
                                                         : isSelected
-                                                            ? 'bg-[#D8DFC0] dark:bg-[#7B8E5C]/30 dark:ring-1 dark:ring-[#7B8E5C]/65 shadow-[0_6px_18px_rgba(69,82,48,0.1)] dark:shadow-[0_6px_18px_rgba(0,0,0,0.28)] cursor-pointer'
-                                                            : 'bg-[#F4F4E6] dark:bg-[#252D1C] hover:bg-[#E7E9D6] dark:hover:bg-[#7B8E5C]/20 shadow-[0_2px_10px_rgba(69,82,48,0.04)] dark:shadow-[0_2px_10px_rgba(0,0,0,0.22)] cursor-pointer'
+                                                            ? 'bg-[#DDE3C7] dark:bg-[#7B8E5C]/25 border-[#455230]/35 dark:border-[#7B8E5C]/65 cursor-pointer'
+                                                            : 'bg-[#F4F4E6] dark:bg-[#252D1C] border-[#455230]/10 dark:border-[#D6DEC5]/10 hover:bg-[#E7E9D6] dark:hover:bg-[#7B8E5C]/15 hover:border-[#455230]/20 dark:hover:border-[#D6DEC5]/20 cursor-pointer'
                                                 }`}
                                             >
                                                 <div className="flex items-center mr-3.5 shrink-0">
                                                     <div
-                                                        className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs sm:text-sm transition-colors ${
+                                                        className={`w-8 h-8 rounded-lg flex items-center justify-center font-semibold text-sm tabular-nums transition-colors duration-150 ${
                                                             isEliminated
                                                                 ? 'bg-[#E5E7D3] text-[#9BA685] dark:bg-[#161A11]/55 dark:text-[#D6DEC5]/40 line-through'
                                                                 : isSelected
                                                                     ? 'bg-[#455230] text-[#EBEBD8] dark:bg-[#7B8E5C] dark:text-[#161A11]'
-                                                                    : 'bg-[#E5E7D3] text-[#455230] dark:bg-[#161A11]/65 dark:text-[#D6DEC5] group-hover:bg-[#D8DFC0] dark:group-hover:bg-[#7B8E5C]/45'
+                                                                    : 'bg-[#E5E7D3] text-[#455230] dark:bg-[#161A11]/65 dark:text-[#D6DEC5] group-hover:bg-[#D8DFC0] dark:group-hover:bg-[#7B8E5C]/35'
                                                         }`}
                                                     >
                                                         {optionLetter}
@@ -1081,7 +1090,7 @@ const CbtScreen: React.FC<CbtScreenProps> = ({
                                                     />
                                                 </div>
                                                 <div
-                                                    className={`text-base text-[#455230] dark:text-[#D6DEC5] flex-1 min-w-0 ${
+                                                    className={`text-base text-[#455230] dark:text-[#D6DEC5] flex-1 min-w-0 leading-relaxed ${
                                                         isEliminated ? 'line-through opacity-60' : ''
                                                     } ${isCurrentQuestionArabic ? 'text-right dir-rtl arabic-text' : 'text-left'}`}
                                                 >
@@ -1111,13 +1120,13 @@ const CbtScreen: React.FC<CbtScreenProps> = ({
                                                             : `Eliminasi pilihan ${optionLetter}`
                                                 }
                                                 aria-pressed={isEliminated}
-                                                className={`shrink-0 px-3.5 rounded-[22px] flex items-center justify-center transition-colors cursor-pointer ${
+                                                className={`shrink-0 w-11 rounded-[16px] border flex items-center justify-center transition-colors duration-150 cursor-pointer ${
                                                     isEliminated
-                                                        ? 'bg-rose-100/90 text-rose-700 hover:bg-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:hover:bg-rose-900/70'
-                                                        : 'bg-[#F4F4E6] text-[#637545] hover:text-[#455230] hover:bg-[#E5E7D3] dark:bg-[#252D1C] dark:text-[#D6DEC5]/75 dark:hover:text-[#D6DEC5] dark:hover:bg-[#7B8E5C]/25 shadow-[0_2px_10px_rgba(69,82,48,0.04)]'
+                                                        ? 'bg-rose-100/90 border-rose-300/70 text-rose-700 hover:bg-rose-200 dark:bg-rose-950/60 dark:border-rose-800/60 dark:text-rose-300 dark:hover:bg-rose-900/70'
+                                                        : 'bg-[#F4F4E6] border-[#455230]/10 text-[#637545] hover:text-[#455230] hover:bg-[#E5E7D3] dark:bg-[#252D1C] dark:border-[#D6DEC5]/10 dark:text-[#D6DEC5]/70 dark:hover:text-[#D6DEC5] dark:hover:bg-[#7B8E5C]/20'
                                                 }`}
                                             >
-                                                <span className="block w-6 sm:w-7 h-0.5 rounded-full bg-current" />
+                                                <span className="block w-5 h-0.5 rounded-full bg-current" />
                                             </button>
                                         </div>
                                     );
@@ -1126,39 +1135,39 @@ const CbtScreen: React.FC<CbtScreenProps> = ({
                         ) : isCanvasMode ? (
                             <div className="flex flex-col w-full">
                                 <div className="flex items-center flex-wrap gap-2 mb-3">
-                                    <div className="flex bg-[#F4F4E6] dark:bg-[#252D1C] p-1 rounded-full gap-1 shadow-[0_1px_6px_rgba(69,82,48,0.06)]">
+                                    <div className="flex bg-[#F4F4E6] dark:bg-[#252D1C] border border-[#455230]/12 dark:border-[#D6DEC5]/12 p-1 rounded-xl gap-1">
                                         <button
                                             type="button"
                                             onClick={() => setCanvasTool('pen')}
-                                            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-150 cursor-pointer ${
                                                 canvasTool === 'pen'
                                                     ? 'bg-[#455230] text-[#EBEBD8] dark:bg-[#7B8E5C] dark:text-[#161A11]'
                                                     : 'text-[#455230] hover:bg-[#E5E7D3] dark:text-[#D6DEC5]/80 dark:hover:bg-[#161A11]/50'
                                             }`}
                                         >
-                                            <Pencil className="w-3.5 h-3.5" /> {t.canvasPen}
+                                            <Pencil className="w-3.5 h-3.5 stroke-[1.7]" /> {t.canvasPen}
                                         </button>
                                         <button
                                             type="button"
                                             onClick={() => setCanvasTool('eraser')}
-                                            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-150 cursor-pointer ${
                                                 canvasTool === 'eraser'
                                                     ? 'bg-[#455230] text-[#EBEBD8] dark:bg-[#7B8E5C] dark:text-[#161A11]'
                                                     : 'text-[#455230] hover:bg-[#E5E7D3] dark:text-[#D6DEC5]/80 dark:hover:bg-[#161A11]/50'
                                             }`}
                                         >
-                                            <Eraser className="w-3.5 h-3.5" /> {t.canvasEraser}
+                                            <Eraser className="w-3.5 h-3.5 stroke-[1.7]" /> {t.canvasEraser}
                                         </button>
                                         <button
                                             type="button"
                                             onClick={() => setCanvasTool('hand')}
-                                            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-150 cursor-pointer ${
                                                 canvasTool === 'hand'
                                                     ? 'bg-[#455230] text-[#EBEBD8] dark:bg-[#7B8E5C] dark:text-[#161A11]'
                                                     : 'text-[#455230] hover:bg-[#E5E7D3] dark:text-[#D6DEC5]/80 dark:hover:bg-[#161A11]/50'
                                             }`}
                                         >
-                                            <Hand className="w-3.5 h-3.5" /> {t.canvasHand}
+                                            <Hand className="w-3.5 h-3.5 stroke-[1.7]" /> {t.canvasHand}
                                         </button>
                                     </div>
                                     {currentQuestion.requiresDrawing === true && (
@@ -1175,9 +1184,9 @@ const CbtScreen: React.FC<CbtScreenProps> = ({
                                                 type="button"
                                                 disabled={isTimedOut}
                                                 onClick={() => answerImageInputRef.current?.click()}
-                                                className="flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold bg-[#F4F4E6] hover:bg-[#E5E7D3] dark:bg-[#252D1C] dark:hover:bg-[#7B8E5C]/30 text-[#455230] dark:text-[#D6DEC5] shadow-[0_1px_6px_rgba(69,82,48,0.06)] transition-colors disabled:opacity-50 cursor-pointer"
+                                                className="h-9 px-3.5 rounded-xl border border-[#455230]/12 dark:border-[#D6DEC5]/12 flex items-center gap-1.5 text-xs font-semibold bg-[#F4F4E6] hover:bg-[#E5E7D3] dark:bg-[#252D1C] dark:hover:bg-[#7B8E5C]/25 text-[#455230] dark:text-[#D6DEC5] transition-colors duration-150 disabled:opacity-50 cursor-pointer"
                                             >
-                                                <Upload className="w-3.5 h-3.5" />
+                                                <Upload className="w-3.5 h-3.5 stroke-[1.7]" />
                                                 <span>Upload Jawaban</span>
                                             </button>
                                         </>
@@ -1196,7 +1205,7 @@ const CbtScreen: React.FC<CbtScreenProps> = ({
                         ) : (
                             <div className="relative">
                                 <textarea
-                                    className={`w-full h-64 p-6 text-base leading-relaxed border-0 rounded-[26px] bg-[#F4F4E6] dark:bg-[#252D1C] text-[#455230] dark:text-[#D6DEC5] shadow-[0_4px_20px_rgba(69,82,48,0.05)] focus:ring-2 focus:ring-[#637545]/45 dark:focus:ring-[#7B8E5C]/60 outline-none resize-y transition-all placeholder-[#637545]/50 dark:placeholder-[#D6DEC5]/45 ${
+                                    className={`w-full h-64 p-5 text-base leading-relaxed rounded-[16px] border border-[#455230]/12 dark:border-[#D6DEC5]/12 bg-[#F4F4E6] dark:bg-[#252D1C] text-[#455230] dark:text-[#D6DEC5] focus:border-[#637545] dark:focus:border-[#7B8E5C] focus:ring-2 focus:ring-[#637545]/20 dark:focus:ring-[#7B8E5C]/25 outline-none resize-y transition-colors duration-150 placeholder-[#637545]/50 dark:placeholder-[#D6DEC5]/45 ${
                                         isCurrentQuestionArabic ? 'text-right dir-rtl arabic-text' : ''
                                     }`}
                                     placeholder={
@@ -1213,22 +1222,22 @@ const CbtScreen: React.FC<CbtScreenProps> = ({
                     </div>
 
                     {/* BOTTOM NAVIGATION BUTTONS */}
-                    <div className="mt-auto pt-4 flex items-center justify-between gap-4 shrink-0">
+                    <div className="mt-auto pt-4 border-t border-[#455230]/10 dark:border-[#D6DEC5]/10 flex items-center justify-between gap-4 shrink-0">
                         <button
                             onClick={() => setCurrentQuestionIndex((p) => Math.max(0, p - 1))}
                             disabled={currentQuestionIndex === 0}
-                            className="py-3 px-6 bg-[#F4F4E6] hover:bg-[#E5E7D3] dark:bg-[#252D1C] dark:hover:bg-[#7B8E5C]/30 text-[#455230] dark:text-[#D6DEC5] rounded-full font-bold disabled:opacity-40 transition-colors shadow-[0_2px_10px_rgba(69,82,48,0.05)] flex items-center gap-2 cursor-pointer disabled:cursor-not-allowed"
+                            className="h-11 px-5 bg-[#F4F4E6] hover:bg-[#E5E7D3] dark:bg-[#252D1C] dark:hover:bg-[#7B8E5C]/25 border border-[#455230]/12 dark:border-[#D6DEC5]/12 text-[#455230] dark:text-[#D6DEC5] rounded-xl font-medium text-sm disabled:opacity-40 transition-colors duration-150 flex items-center gap-2 cursor-pointer disabled:cursor-not-allowed"
                         >
-                            <ArrowLeft className="w-4 h-4" />
+                            <ArrowLeft className="w-4 h-4 stroke-[1.7]" />
                             <span>{t.previousButton}</span>
                         </button>
 
                         {currentQuestionIndex === questions.length - 1 ? (
                             <button
                                 onClick={() => setIsConfirmModalOpen(true)}
-                                className="py-3 px-7 bg-[#455230] hover:bg-[#637545] dark:bg-[#7B8E5C] dark:hover:bg-[#D6DEC5] dark:hover:text-[#161A11] text-[#EBEBD8] dark:text-[#161A11] rounded-full font-bold shadow-sm transition-colors flex items-center gap-2 cursor-pointer"
+                                className="h-11 px-6 bg-[#455230] hover:bg-[#637545] dark:bg-[#7B8E5C] dark:hover:bg-[#D6DEC5] text-[#EBEBD8] dark:text-[#161A11] rounded-xl font-semibold text-sm transition-colors duration-150 flex items-center gap-2 cursor-pointer"
                             >
-                                <Check className="w-4 h-4" />
+                                <Check className="w-4 h-4 stroke-[2]" />
                                 <span>{t.finishExamButton}</span>
                             </button>
                         ) : (
@@ -1236,10 +1245,10 @@ const CbtScreen: React.FC<CbtScreenProps> = ({
                                 onClick={() =>
                                     setCurrentQuestionIndex((p) => Math.min(questions.length - 1, p + 1))
                                 }
-                                className="py-3 px-7 bg-[#455230] hover:bg-[#637545] dark:bg-[#7B8E5C] dark:hover:bg-[#D6DEC5] dark:hover:text-[#161A11] text-[#EBEBD8] dark:text-[#161A11] rounded-full font-bold shadow-sm transition-colors flex items-center gap-2 cursor-pointer"
+                                className="h-11 px-6 bg-[#455230] hover:bg-[#637545] dark:bg-[#7B8E5C] dark:hover:bg-[#D6DEC5] text-[#EBEBD8] dark:text-[#161A11] rounded-xl font-semibold text-sm transition-colors duration-150 flex items-center gap-2 cursor-pointer"
                             >
                                 <span>{t.nextButton}</span>
-                                <ArrowRight className="w-4 h-4" />
+                                <ArrowRight className="w-4 h-4 stroke-[1.7]" />
                             </button>
                         )}
                     </div>
@@ -1279,7 +1288,7 @@ const CbtScreen: React.FC<CbtScreenProps> = ({
                             <img
                                 src={contentToZoom}
                                 alt="Full Diagram"
-                                className="w-auto h-auto max-w-full max-h-full object-contain rounded-2xl"
+                                className="w-auto h-auto max-w-full max-h-full object-contain rounded-xl"
                             />
                         ) : (
                             <div
@@ -1312,22 +1321,22 @@ const CbtScreen: React.FC<CbtScreenProps> = ({
             )}
 
             {isLatexModalOpen && (
-                <div className="fixed inset-0 bg-[#161A11]/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fade-in">
-                    <div className="bg-[#F4F4E6] dark:bg-[#252D1C] rounded-[28px] shadow-[0_18px_48px_rgba(22,26,17,0.4)] max-w-md w-full p-7 space-y-5 view-stage-enter">
+                <div className="fixed inset-0 bg-[#161A11]/65 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fade-in">
+                    <div className="bg-[#F4F4E6] dark:bg-[#252D1C] border border-[#455230]/12 dark:border-[#D6DEC5]/12 rounded-[20px] shadow-[0_18px_48px_rgba(22,26,17,0.3)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.5)] max-w-md w-full p-6 space-y-5 view-stage-enter">
                         <div className="flex justify-between items-center">
-                            <h3 className="text-lg font-bold text-[#455230] dark:text-[#D6DEC5] flex items-center gap-2">
-                                <FileCode className="w-5 h-5 text-[#637545] dark:text-[#7B8E5C]" />
+                            <h3 className="text-lg font-semibold text-[#455230] dark:text-[#D6DEC5] flex items-center gap-2">
+                                <FileCode className="w-5 h-5 stroke-[1.7] text-[#637545] dark:text-[#7B8E5C]" />
                                 {t.latexModalTitle}
                             </h3>
                             <button
                                 onClick={() => setIsLatexModalOpen(false)}
-                                className="text-[#637545] hover:text-[#455230] dark:text-[#D6DEC5]/75 dark:hover:text-[#D6DEC5] p-1.5 rounded-full cursor-pointer"
+                                className="w-8 h-8 rounded-lg flex items-center justify-center text-[#637545] hover:text-[#455230] hover:bg-[#E5E7D3] dark:text-[#D6DEC5]/75 dark:hover:text-[#D6DEC5] dark:hover:bg-[#161A11]/60 transition-colors duration-150 cursor-pointer"
                             >
-                                <X className="w-5 h-5" />
+                                <X className="w-4 h-4 stroke-[1.8]" />
                             </button>
                         </div>
                         <div>
-                            <label className="block text-sm font-semibold text-[#455230] dark:text-[#D6DEC5]/85 mb-2">
+                            <label className="block text-sm font-medium text-[#455230] dark:text-[#D6DEC5]/85 mb-2">
                                 {t.latexSubjectLabel}
                             </label>
                             <input
@@ -1338,22 +1347,22 @@ const CbtScreen: React.FC<CbtScreenProps> = ({
                                     if (e.key === 'Enter') handleConfirmLatexExport(subjectInput);
                                 }}
                                 placeholder={t.latexSubjectPlaceholder}
-                                className="w-full px-4 py-3 rounded-2xl border-0 bg-[#E5E7D3]/80 dark:bg-[#161A11]/75 text-[#455230] dark:text-[#D6DEC5] outline-none focus:ring-2 focus:ring-[#637545]/45 dark:focus:ring-[#7B8E5C]/60 font-medium text-sm transition-all"
+                                className="w-full h-11 px-4 rounded-xl border border-[#455230]/15 dark:border-[#D6DEC5]/15 bg-[#EBEBD8]/80 dark:bg-[#161A11]/70 text-[#455230] dark:text-[#D6DEC5] outline-none focus:border-[#637545] dark:focus:border-[#7B8E5C] focus:ring-2 focus:ring-[#637545]/20 dark:focus:ring-[#7B8E5C]/25 font-medium text-sm transition-colors duration-150"
                                 autoFocus
                             />
                         </div>
                         <div className="flex justify-end gap-2 pt-1">
                             <button
                                 onClick={() => setIsLatexModalOpen(false)}
-                                className="px-5 py-2.5 rounded-full text-xs sm:text-sm font-bold text-[#637545] dark:text-[#D6DEC5]/85 bg-[#E5E7D3] dark:bg-[#161A11]/65 hover:bg-[#D8DEC2] dark:hover:bg-[#161A11] transition-colors cursor-pointer"
+                                className="h-10 px-4 rounded-xl text-sm font-medium text-[#637545] dark:text-[#D6DEC5]/85 bg-[#E5E7D3] dark:bg-[#161A11]/65 hover:bg-[#D8DEC2] dark:hover:bg-[#161A11] transition-colors duration-150 cursor-pointer"
                             >
                                 {t.cancelModalButton}
                             </button>
                             <button
                                 onClick={() => handleConfirmLatexExport(subjectInput)}
-                                className="px-5 py-2.5 bg-[#455230] hover:bg-[#637545] dark:bg-[#7B8E5C] dark:hover:bg-[#D6DEC5] dark:hover:text-[#161A11] text-[#EBEBD8] dark:text-[#161A11] rounded-full text-xs sm:text-sm font-bold transition-colors shadow-sm flex items-center gap-1.5 cursor-pointer"
+                                className="h-10 px-5 bg-[#455230] hover:bg-[#637545] dark:bg-[#7B8E5C] dark:hover:bg-[#D6DEC5] text-[#EBEBD8] dark:text-[#161A11] rounded-xl text-sm font-semibold transition-colors duration-150 flex items-center gap-1.5 cursor-pointer"
                             >
-                                <Check className="w-4 h-4" />
+                                <Check className="w-4 h-4 stroke-[2]" />
                                 {t.latexConfirmButton}
                             </button>
                         </div>
@@ -1362,19 +1371,25 @@ const CbtScreen: React.FC<CbtScreenProps> = ({
             )}
 
             {isPaused && (
-                <div className="fixed inset-0 bg-[#455230]/75 dark:bg-[#161A11]/85 backdrop-blur-md z-50 flex items-center justify-center flex-col animate-fade-in text-[#EBEBD8] dark:text-[#D6DEC5] p-6 text-center">
-                    <div className="p-5 bg-[#637545]/85 dark:bg-[#252D1C] rounded-full mb-6 shadow-2xl">
-                        <Pause className="w-12 h-12 text-[#EBEBD8] dark:text-[#7B8E5C]" />
+                <div className="fixed inset-0 bg-[#161A11]/75 backdrop-blur-md z-50 flex items-center justify-center p-6 animate-fade-in">
+                    <div className="bg-[#F4F4E6] dark:bg-[#252D1C] border border-[#455230]/12 dark:border-[#D6DEC5]/12 rounded-[20px] max-w-md w-full p-8 text-center shadow-[0_18px_48px_rgba(22,26,17,0.32)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.5)] flex flex-col items-center">
+                        <div className="w-14 h-14 bg-[#E5E7D3] dark:bg-[#161A11]/70 border border-[#455230]/10 dark:border-[#D6DEC5]/10 rounded-2xl mb-5 flex items-center justify-center">
+                            <Pause className="w-6 h-6 stroke-[1.7] text-[#455230] dark:text-[#7B8E5C]" />
+                        </div>
+                        <h2 className="text-2xl font-semibold text-[#455230] dark:text-[#D6DEC5] mb-2">
+                            {t.examPausedTitle}
+                        </h2>
+                        <p className="text-[#637545] dark:text-[#D6DEC5]/75 mb-7 text-sm leading-relaxed">
+                            {t.examPausedDesc}
+                        </p>
+                        <button
+                            onClick={() => setIsPaused(false)}
+                            className="h-11 px-7 bg-[#455230] hover:bg-[#637545] text-[#EBEBD8] dark:bg-[#7B8E5C] dark:hover:bg-[#D6DEC5] dark:text-[#161A11] rounded-xl font-semibold text-sm transition-colors duration-150 flex items-center gap-2 cursor-pointer"
+                        >
+                            <Play className="w-4 h-4 fill-current" />
+                            <span>{t.examResumeAction}</span>
+                        </button>
                     </div>
-                    <h2 className="text-3xl font-bold mb-2">{t.examPausedTitle}</h2>
-                    <p className="text-[#EBEBD8]/85 dark:text-[#D6DEC5]/80 max-w-md mb-8 text-sm">{t.examPausedDesc}</p>
-                    <button
-                        onClick={() => setIsPaused(false)}
-                        className="px-8 py-3.5 bg-[#EBEBD8] hover:bg-[#F4F4E6] text-[#455230] dark:bg-[#7B8E5C] dark:hover:bg-[#D6DEC5] dark:text-[#161A11] rounded-full font-bold text-base transition-all shadow-xl flex items-center gap-2 cursor-pointer"
-                    >
-                        <Play className="w-5 h-5 fill-current" />
-                        <span>{t.examResumeAction}</span>
-                    </button>
                 </div>
             )}
         </div>

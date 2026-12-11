@@ -452,41 +452,37 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
             return {
                 badge: isEn ? 'Excellent (A)' : 'Sangat Baik (A)',
                 description: isEn
-                    ? 'Outstanding! Your grasp of the subject material is comprehensive and profound.'
-                    : 'Luar biasa! Penguasaan materi Anda sangat mantap dan mendalam. Anda dapat menguraikan konsep eksakta maupun analisis teori dengan presisi tinggi.',
-                colorClass:
-                    'bg-[#E1E3CB] text-[#455230] dark:bg-[#7B8E5C] dark:text-[#161A11]',
-                textColor: 'text-[#455230] dark:text-[#7B8E5C]',
+                    ? 'Your grasp of the subject material is comprehensive and consistent across concepts.'
+                    : 'Penguasaan materi Anda sangat mantap dan mendalam, baik pada konsep eksakta maupun analisis teori.',
+                textColor: 'text-[#455230] dark:text-[#D6DEC5]',
+                ringStroke: 'stroke-[#637545] dark:stroke-[#7B8E5C]',
             };
         } else if (score >= 70) {
             return {
                 badge: isEn ? 'Good (B)' : 'Baik (B)',
                 description: isEn
-                    ? 'Great job! Your subject mastery is above average.'
-                    : 'Kerja yang bagus! Penguasaan materi Anda berada di atas rata-rata. Masih terdapat beberapa detail pengerjaan yang dapat ditajamkan kembali.',
-                colorClass:
-                    'bg-[#E5E7D3] text-[#455230] dark:bg-[#7B8E5C]/30 dark:text-[#D6DEC5]',
-                textColor: 'text-[#637545] dark:text-[#D6DEC5]',
+                    ? 'Your subject mastery is above average, with a few details worth sharpening.'
+                    : 'Penguasaan materi Anda berada di atas rata-rata. Masih terdapat beberapa detail pengerjaan yang dapat ditajamkan kembali.',
+                textColor: 'text-[#455230] dark:text-[#D6DEC5]',
+                ringStroke: 'stroke-[#637545] dark:stroke-[#7B8E5C]',
             };
         } else if (score >= 55) {
             return {
                 badge: isEn ? 'Satisfactory (C)' : 'Cukup Baik (C)',
                 description: isEn
-                    ? 'Adequate foundational understanding. Please review the detailed explanations below.'
-                    : 'Pemahaman dasar yang cukup memadai. Masih ada beberapa miskonsepsi maupun ketidaktelitian hitungan yang perlu ditinjau pada pembahasan di bawah.',
-                colorClass:
-                    'bg-amber-100/80 text-amber-900 dark:bg-amber-950/45 dark:text-amber-200',
-                textColor: 'text-amber-700 dark:text-amber-300',
+                    ? 'Adequate foundational understanding. Review the detailed explanations below.'
+                    : 'Pemahaman dasar cukup memadai. Masih ada beberapa miskonsepsi maupun ketidaktelitian hitungan yang perlu ditinjau pada pembahasan di bawah.',
+                textColor: 'text-amber-800 dark:text-amber-300',
+                ringStroke: 'stroke-amber-600 dark:stroke-amber-400',
             };
         } else {
             return {
                 badge: isEn ? 'Needs Practice (D)' : 'Perlu Latihan Ekstra (D)',
                 description: isEn
                     ? 'Core subject concepts require further focused attention. Review the breakdown below.'
-                    : 'Konsep dasar materi masih memerlukan perhatian lebih dalam. Jangan lelah mencoba; pelajari kembali pembahasan lengkap di bawah.',
-                colorClass:
-                    'bg-rose-100/80 text-rose-900 dark:bg-rose-950/45 dark:text-rose-200',
+                    : 'Konsep dasar materi masih memerlukan perhatian lebih dalam. Pelajari kembali pembahasan lengkap pada setiap butir soal di bawah.',
                 textColor: 'text-rose-700 dark:text-rose-300',
+                ringStroke: 'stroke-rose-600 dark:stroke-rose-400',
             };
         }
     }, [finalScore, language]);
@@ -538,13 +534,19 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
         setExpandedExplanations(nextState);
     };
 
+    // SVG circular ring math
+    const ringRadius = 64;
+    const ringCircumference = 2 * Math.PI * ringRadius;
+    const clampedScore = finalScore !== null ? Math.max(0, Math.min(100, finalScore)) : 0;
+    const ringOffset = ringCircumference - (clampedScore / 100) * ringCircumference;
+
     return (
-        <div className="min-h-screen bg-[#EBEBD8] dark:bg-[#161A11] text-[#455230] dark:text-[#D6DEC5] py-10 px-4 md:px-8 font-sans">
+        <div className="min-h-screen bg-[#EBEBD8] dark:bg-[#161A11] text-[#455230] dark:text-[#D6DEC5] py-8 sm:py-10 px-4 md:px-8 font-sans">
             <div className="max-w-5xl mx-auto">
                 {/* 1. Header & Identity Summary */}
-                <header className="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <header className="mb-7 pb-5 border-b border-[#455230]/10 dark:border-[#D6DEC5]/10 flex flex-col md:flex-row md:items-end justify-between gap-4">
                     <div>
-                        <div className="flex items-center gap-2 text-xs font-semibold text-[#637545] dark:text-[#D6DEC5]/80 mb-1.5">
+                        <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#637545] dark:text-[#D6DEC5]/70 mb-1.5">
                             <span>{t.reportBadge}</span>
                             <span aria-hidden="true">·</span>
                             <span>
@@ -556,11 +558,11 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
                                 )}
                             </span>
                         </div>
-                        <h1 className="text-3xl font-extrabold text-[#455230] dark:text-[#D6DEC5] tracking-tight">
+                        <h1 className="text-2xl sm:text-3xl font-semibold text-[#455230] dark:text-[#D6DEC5] tracking-tight">
                             {subjectName ? `${t.resultTitle} · ${subjectName}` : t.resultTitle}
                         </h1>
                     </div>
-                    <div className="flex items-center gap-3 flex-wrap">
+                    <div className="flex items-center gap-2 flex-wrap">
                         <LanguageToggle />
                         <button
                             type="button"
@@ -575,211 +577,231 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
                                     setTimeout(() => setIsJsonCopied(false), 2000);
                                 }
                             }}
-                            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#F4F4E6] dark:bg-[#252D1C] hover:bg-[#E5E7D3] dark:hover:bg-[#7B8E5C]/30 text-[#455230] dark:text-[#D6DEC5] font-bold text-xs sm:text-sm shadow-[0_2px_10px_rgba(69,82,48,0.05)] transition-colors cursor-pointer"
+                            className="h-9 px-3.5 rounded-xl bg-[#F4F4E6] dark:bg-[#252D1C] hover:bg-[#E5E7D3] dark:hover:bg-[#7B8E5C]/25 border border-[#455230]/12 dark:border-[#D6DEC5]/12 text-[#455230] dark:text-[#D6DEC5] font-medium text-xs sm:text-sm inline-flex items-center gap-1.5 transition-colors duration-150 cursor-pointer"
                             title={language === 'en' ? 'Copy Exam JSON' : 'Salin JSON Soal'}
                         >
                             {isJsonCopied ? (
                                 <>
-                                    <Check className="w-4 h-4 text-[#637545] dark:text-[#7B8E5C]" />
-                                    <span>{language === 'en' ? 'Copied!' : 'Tersalin!'}</span>
+                                    <Check className="w-4 h-4 stroke-[1.8] text-[#637545] dark:text-[#7B8E5C]" />
+                                    <span>{language === 'en' ? 'Copied' : 'Tersalin'}</span>
                                 </>
                             ) : (
                                 <>
-                                    <Copy className="w-4 h-4 text-[#637545] dark:text-[#7B8E5C]" />
+                                    <Copy className="w-4 h-4 stroke-[1.7] text-[#637545] dark:text-[#7B8E5C]" />
                                     <span>{language === 'en' ? 'Copy JSON' : 'Salin JSON'}</span>
                                 </>
                             )}
                         </button>
                         <button
                             onClick={onRetake}
-                            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#455230] hover:bg-[#637545] dark:bg-[#7B8E5C] dark:hover:bg-[#D6DEC5] dark:hover:text-[#161A11] text-[#EBEBD8] dark:text-[#161A11] font-bold text-xs sm:text-sm shadow-sm transition-colors cursor-pointer"
+                            className="h-9 px-4 rounded-xl bg-[#455230] hover:bg-[#637545] dark:bg-[#7B8E5C] dark:hover:bg-[#D6DEC5] text-[#EBEBD8] dark:text-[#161A11] font-semibold text-xs sm:text-sm inline-flex items-center gap-1.5 transition-colors duration-150 cursor-pointer"
                         >
-                            <Home className="w-4 h-4" />
+                            <Home className="w-4 h-4 stroke-[1.7]" />
                             <span>Beranda</span>
                         </button>
                     </div>
                 </header>
 
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-7">
-                    {/* 2. Primary Score Card */}
-                    <section className="lg:col-span-5 bg-[#F4F4E6] dark:bg-[#252D1C] rounded-[28px] shadow-[0_6px_26px_rgba(69,82,48,0.05)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.28)] p-6 sm:p-7 flex flex-col justify-between">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-6">
+                    {/* 2. Primary Score Card (Focal Moment) */}
+                    <section className="lg:col-span-5 bg-[#F4F4E6] dark:bg-[#252D1C] border border-[#455230]/10 dark:border-[#D6DEC5]/10 rounded-[20px] shadow-[0_2px_14px_rgba(69,82,48,0.04)] dark:shadow-none p-6 flex flex-col justify-between">
                         <div>
-                            <div className="flex items-center gap-4 mb-6 pb-2">
-                                <div className="relative">
-                                    {userData.photo ? (
-                                        <img
-                                            src={userData.photo}
-                                            alt={userData.name || 'Siswa'}
-                                            className="w-14 h-14 rounded-full object-cover"
-                                        />
-                                    ) : (
-                                        <div className="w-14 h-14 rounded-full bg-[#455230] dark:bg-[#7B8E5C] flex items-center justify-center text-[#EBEBD8] dark:text-[#161A11]">
-                                            <User className="w-7 h-7" />
-                                        </div>
-                                    )}
-                                    <span className="absolute bottom-0 right-0 w-5 h-5 bg-[#637545] dark:bg-[#D6DEC5] rounded-full flex items-center justify-center text-white dark:text-[#161A11] font-bold">
-                                        <Check className="w-3 h-3 stroke-[3]" />
-                                    </span>
-                                </div>
-                                <div>
-                                    <h3 className="font-bold text-[#455230] dark:text-[#D6DEC5] leading-snug">
+                            <div className="flex items-center gap-3.5 pb-4 mb-5 border-b border-[#455230]/10 dark:border-[#D6DEC5]/10">
+                                {userData.photo ? (
+                                    <img
+                                        src={userData.photo}
+                                        alt={userData.name || 'Siswa'}
+                                        className="w-11 h-11 rounded-xl object-cover border border-[#455230]/10 dark:border-[#D6DEC5]/10"
+                                    />
+                                ) : (
+                                    <div className="w-11 h-11 rounded-xl bg-[#E5E7D3] dark:bg-[#161A11]/70 border border-[#455230]/10 dark:border-[#D6DEC5]/10 flex items-center justify-center text-[#455230] dark:text-[#7B8E5C]">
+                                        <User className="w-5 h-5 stroke-[1.7]" />
+                                    </div>
+                                )}
+                                <div className="min-w-0">
+                                    <h3 className="font-semibold text-base text-[#455230] dark:text-[#D6DEC5] leading-snug truncate">
                                         {userData.name || 'Siswa'}
                                     </h3>
-                                    <p className="text-xs text-[#637545] dark:text-[#D6DEC5]/80 font-medium flex items-center gap-1.5 mt-0.5">
-                                        <User className="w-3.5 h-3.5 text-[#637545] dark:text-[#7B8E5C]" /> {userData.level}
+                                    <p className="text-xs text-[#637545] dark:text-[#D6DEC5]/70 font-medium mt-0.5 truncate">
+                                        {userData.level}
                                     </p>
                                 </div>
                             </div>
 
-                            <div className="flex flex-col items-center py-3">
-                                <div className="w-36 h-36 rounded-full bg-[#E5E7D3]/80 dark:bg-[#161A11]/70 flex flex-col items-center justify-center shadow-inner">
-                                    {finalScore !== null ? (
-                                        <>
-                                            <span
-                                                className={`text-5xl font-black tracking-tight tabular-nums ${
-                                                    evaluationProfile.textColor
-                                                } ${loadingCount > 0 ? 'animate-pulse' : ''}`}
-                                            >
-                                                {finalScore}
-                                            </span>
-                                            <span className="text-[10px] font-bold text-[#637545] dark:text-[#D6DEC5]/75 uppercase tracking-widest mt-0.5">
-                                                {t.finalScoreLabel}
-                                            </span>
-                                        </>
-                                    ) : (
-                                        <div className="flex items-center gap-2">
-                                            <RefreshCw className="w-5 h-5 animate-spin text-[#637545] dark:text-[#7B8E5C]" />
-                                            <span className="text-xs font-semibold text-[#637545] dark:text-[#D6DEC5]/85">
-                                                {t.calculatingScore}
-                                            </span>
-                                        </div>
-                                    )}
+                            <div className="flex flex-col items-center py-2">
+                                <div className="relative w-40 h-40 flex items-center justify-center">
+                                    <svg
+                                        className="w-full h-full -rotate-90"
+                                        viewBox="0 0 152 152"
+                                        aria-hidden="true"
+                                    >
+                                        <circle
+                                            cx="76"
+                                            cy="76"
+                                            r={ringRadius}
+                                            fill="none"
+                                            strokeWidth="7"
+                                            className="stroke-[#E5E7D3] dark:stroke-[#161A11]/80"
+                                        />
+                                        {finalScore !== null && (
+                                            <circle
+                                                cx="76"
+                                                cy="76"
+                                                r={ringRadius}
+                                                fill="none"
+                                                strokeWidth="7"
+                                                strokeLinecap="round"
+                                                strokeDasharray={ringCircumference}
+                                                strokeDashoffset={ringOffset}
+                                                className={`${evaluationProfile.ringStroke} transition-[stroke-dashoffset] duration-700 ease-out`}
+                                            />
+                                        )}
+                                    </svg>
+                                    <div className="absolute inset-0 flex flex-col items-center justify-center">
+                                        {finalScore !== null ? (
+                                            <>
+                                                <span
+                                                    className={`text-5xl font-semibold tracking-tight tabular-nums leading-none ${evaluationProfile.textColor}`}
+                                                >
+                                                    {finalScore}
+                                                </span>
+                                                <span className="text-xs font-medium text-[#637545] dark:text-[#D6DEC5]/70 mt-1.5">
+                                                    {loadingCount > 0 ? t.calculatingScore : t.finalScoreLabel}
+                                                </span>
+                                            </>
+                                        ) : (
+                                            <div className="flex flex-col items-center gap-1.5">
+                                                <RefreshCw className="w-5 h-5 animate-spin text-[#637545] dark:text-[#7B8E5C]" />
+                                                <span className="text-xs font-medium text-[#637545] dark:text-[#D6DEC5]/80">
+                                                    {t.calculatingScore}
+                                                </span>
+                                            </div>
+                                        )}
+                                    </div>
                                 </div>
 
-                                <div className="mt-5 text-center">
-                                    <span
-                                        className={`inline-flex items-center px-4 py-1.5 rounded-full text-xs font-bold ${evaluationProfile.colorClass}`}
-                                    >
-                                        <Award className="w-3.5 h-3.5 mr-1.5" />
-                                        {evaluationProfile.badge}
-                                    </span>
+                                <div className="mt-4 flex items-center gap-1.5 text-sm font-semibold">
+                                    <Award className={`w-4 h-4 stroke-[1.7] ${evaluationProfile.textColor}`} />
+                                    <span className={evaluationProfile.textColor}>{evaluationProfile.badge}</span>
                                 </div>
                             </div>
                         </div>
 
-                        <div className="mt-5 p-4 rounded-2xl bg-[#EBEBD8]/70 dark:bg-[#161A11]/55">
-                            <p className="text-xs text-[#637545] dark:text-[#D6DEC5]/80 leading-relaxed italic">
-                                "{evaluationProfile.description}"
+                        <div className="mt-5 pt-4 border-t border-[#455230]/10 dark:border-[#D6DEC5]/10">
+                            <p className="text-xs sm:text-[13px] text-[#637545] dark:text-[#D6DEC5]/75 leading-relaxed">
+                                {evaluationProfile.description}
                             </p>
                         </div>
                     </section>
 
-                    {/* 3. Stats Summary (Borderless Material You Tonal Tiles) */}
-                    <section className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-4">
-                        <div className="bg-[#F4F4E6] dark:bg-[#252D1C] p-5 rounded-[28px] shadow-[0_6px_24px_rgba(69,82,48,0.05)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.25)] flex flex-col justify-between">
-                            <div className="flex items-center justify-between mb-2">
-                                <span className="text-xs font-bold text-[#637545] dark:text-[#D6DEC5]/80">
-                                    Akurasi Soal
+                    {/* 3. Grouped Stats Panel */}
+                    <section className="lg:col-span-7 bg-[#F4F4E6] dark:bg-[#252D1C] border border-[#455230]/10 dark:border-[#D6DEC5]/10 rounded-[20px] shadow-[0_2px_14px_rgba(69,82,48,0.04)] dark:shadow-none overflow-hidden grid grid-cols-2 sm:grid-cols-3 divide-x divide-y divide-[#455230]/10 dark:divide-[#D6DEC5]/10">
+                        <div className="p-5 flex flex-col justify-between gap-4">
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-medium text-[#637545] dark:text-[#D6DEC5]/75">
+                                    Akurasi soal
                                 </span>
-                                <TrendingUp className="w-4 h-4 text-[#455230] dark:text-[#7B8E5C]" />
+                                <TrendingUp className="w-4 h-4 stroke-[1.7] text-[#637545] dark:text-[#7B8E5C]" />
                             </div>
                             <div>
-                                <h4 className="text-2xl font-black text-[#455230] dark:text-[#D6DEC5] tracking-tight tabular-nums">
+                                <div className="text-2xl font-semibold text-[#455230] dark:text-[#D6DEC5] tracking-tight tabular-nums">
                                     {statsSummary.accuracyRate}%
-                                </h4>
-                                <p className="text-[11px] text-[#637545] dark:text-[#D6DEC5]/70 mt-1">
+                                </div>
+                                <p className="text-xs text-[#637545]/85 dark:text-[#D6DEC5]/60 mt-1">
                                     Ketepatan jawaban
                                 </p>
                             </div>
                         </div>
 
-                        <div className="bg-[#F4F4E6] dark:bg-[#252D1C] p-5 rounded-[28px] shadow-[0_6px_24px_rgba(69,82,48,0.05)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.25)] flex flex-col justify-between">
-                            <div className="flex items-center justify-between mb-2">
-                                <span className="text-xs font-bold text-[#637545] dark:text-[#D6DEC5]/80">
-                                    Durasi Ujian
+                        <div className="p-5 flex flex-col justify-between gap-4">
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-medium text-[#637545] dark:text-[#D6DEC5]/75">
+                                    Durasi ujian
                                 </span>
-                                <Clock className="w-4 h-4 text-[#455230] dark:text-[#7B8E5C]" />
+                                <Clock className="w-4 h-4 stroke-[1.7] text-[#637545] dark:text-[#7B8E5C]" />
                             </div>
                             <div>
-                                <h4 className="text-2xl font-black text-[#455230] dark:text-[#D6DEC5] tracking-tight tabular-nums">
+                                <div className="text-2xl font-semibold text-[#455230] dark:text-[#D6DEC5] tracking-tight tabular-nums">
                                     {statsSummary.totalDurationText}
-                                </h4>
-                                <p className="text-[11px] text-[#637545] dark:text-[#D6DEC5]/70 mt-1">
+                                </div>
+                                <p className="text-xs text-[#637545]/85 dark:text-[#D6DEC5]/60 mt-1">
                                     Total waktu pengerjaan
                                 </p>
                             </div>
                         </div>
 
-                        <div className="bg-[#F4F4E6] dark:bg-[#252D1C] p-5 rounded-[28px] shadow-[0_6px_24px_rgba(69,82,48,0.05)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.25)] flex flex-col justify-between">
-                            <div className="flex items-center justify-between mb-2">
-                                <span className="text-xs font-bold text-[#637545] dark:text-[#D6DEC5]/80">
-                                    Rata-rata Pace
+                        <div className="p-5 flex flex-col justify-between gap-4">
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-medium text-[#637545] dark:text-[#D6DEC5]/75">
+                                    Rata-rata waktu
                                 </span>
-                                <RefreshCw className="w-4 h-4 text-[#455230] dark:text-[#7B8E5C]" />
+                                <RefreshCw className="w-4 h-4 stroke-[1.7] text-[#637545] dark:text-[#7B8E5C]" />
                             </div>
                             <div>
-                                <h4 className="text-2xl font-black text-[#455230] dark:text-[#D6DEC5] tracking-tight tabular-nums">
+                                <div className="text-2xl font-semibold text-[#455230] dark:text-[#D6DEC5] tracking-tight tabular-nums">
                                     {statsSummary.avgPaceText}
-                                </h4>
-                                <p className="text-[11px] text-[#637545] dark:text-[#D6DEC5]/70 mt-1">
-                                    Kecepatan per butir soal
+                                </div>
+                                <p className="text-xs text-[#637545]/85 dark:text-[#D6DEC5]/60 mt-1">
+                                    Kecepatan per soal
                                 </p>
                             </div>
                         </div>
 
-                        <div className="bg-[#E1E3CB] dark:bg-[#7B8E5C]/25 p-5 rounded-[28px] shadow-[0_6px_24px_rgba(69,82,48,0.05)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.25)] flex flex-col justify-between">
-                            <div className="flex items-center justify-between mb-2">
-                                <span className="text-xs font-bold text-[#455230] dark:text-[#D6DEC5]">
+                        <div className="p-5 flex flex-col justify-between gap-4 bg-[#E1E3CB]/45 dark:bg-[#7B8E5C]/10">
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-medium text-[#455230] dark:text-[#D6DEC5]">
                                     Benar
                                 </span>
-                                <CheckCircle2 className="w-4 h-4 text-[#455230] dark:text-[#7B8E5C]" />
+                                <CheckCircle2 className="w-4 h-4 stroke-[1.7] text-[#637545] dark:text-[#7B8E5C]" />
                             </div>
                             <div>
-                                <h4 className="text-2xl font-black text-[#455230] dark:text-[#D6DEC5] tracking-tight tabular-nums">
-                                    {statsSummary.correct}{' '}
-                                    <span className="text-xs font-medium text-[#637545] dark:text-[#D6DEC5]/80">
+                                <div className="text-2xl font-semibold text-[#455230] dark:text-[#D6DEC5] tracking-tight tabular-nums">
+                                    {statsSummary.correct}
+                                    <span className="text-sm font-medium text-[#637545] dark:text-[#D6DEC5]/65 ml-1">
                                         /{statsSummary.total}
                                     </span>
-                                </h4>
-                                <p className="text-[11px] text-[#637545] dark:text-[#D6DEC5]/75 mt-1">
-                                    Telah sesuai kunci
+                                </div>
+                                <p className="text-xs text-[#637545] dark:text-[#D6DEC5]/65 mt-1">
+                                    Sesuai kunci jawaban
                                 </p>
                             </div>
                         </div>
 
-                        <div className="bg-rose-100/65 dark:bg-rose-950/40 p-5 rounded-[28px] shadow-[0_6px_24px_rgba(69,82,48,0.04)] flex flex-col justify-between">
-                            <div className="flex items-center justify-between mb-2">
-                                <span className="text-xs font-bold text-rose-700 dark:text-rose-300">
+                        <div className="p-5 flex flex-col justify-between gap-4 bg-rose-100/40 dark:bg-rose-950/20">
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-medium text-rose-800 dark:text-rose-300">
                                     Salah
                                 </span>
-                                <XCircle className="w-4 h-4 text-rose-600 dark:text-rose-400" />
+                                <XCircle className="w-4 h-4 stroke-[1.7] text-rose-600 dark:text-rose-400" />
                             </div>
                             <div>
-                                <h4 className="text-2xl font-black text-rose-700 dark:text-rose-300 tracking-tight tabular-nums">
-                                    {statsSummary.incorrect}{' '}
-                                    <span className="text-xs font-medium opacity-75">/{statsSummary.total}</span>
-                                </h4>
-                                <p className="text-[11px] text-rose-700/80 dark:text-rose-300/80 mt-1">
+                                <div className="text-2xl font-semibold text-rose-700 dark:text-rose-300 tracking-tight tabular-nums">
+                                    {statsSummary.incorrect}
+                                    <span className="text-sm font-medium opacity-70 ml-1">
+                                        /{statsSummary.total}
+                                    </span>
+                                </div>
+                                <p className="text-xs text-rose-700/80 dark:text-rose-300/70 mt-1">
                                     Perlu tinjauan ulang
                                 </p>
                             </div>
                         </div>
 
-                        <div className="bg-[#F4F4E6] dark:bg-[#252D1C] p-5 rounded-[28px] shadow-[0_6px_24px_rgba(69,82,48,0.05)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.25)] flex flex-col justify-between">
-                            <div className="flex items-center justify-between mb-2">
-                                <span className="text-xs font-bold text-[#637545] dark:text-[#D6DEC5]/80">
+                        <div className="p-5 flex flex-col justify-between gap-4">
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-medium text-[#637545] dark:text-[#D6DEC5]/75">
                                     Dilewati
                                 </span>
-                                <HelpCircle className="w-4 h-4 text-[#637545] dark:text-[#7B8E5C]" />
+                                <HelpCircle className="w-4 h-4 stroke-[1.7] text-[#637545] dark:text-[#7B8E5C]" />
                             </div>
                             <div>
-                                <h4 className="text-2xl font-black text-[#455230] dark:text-[#D6DEC5] tracking-tight tabular-nums">
-                                    {statsSummary.unanswered}{' '}
-                                    <span className="text-xs font-medium text-[#637545] dark:text-[#D6DEC5]/75">
+                                <div className="text-2xl font-semibold text-[#455230] dark:text-[#D6DEC5] tracking-tight tabular-nums">
+                                    {statsSummary.unanswered}
+                                    <span className="text-sm font-medium text-[#637545] dark:text-[#D6DEC5]/65 ml-1">
                                         /{statsSummary.total}
                                     </span>
-                                </h4>
-                                <p className="text-[11px] text-[#637545] dark:text-[#D6DEC5]/70 mt-1">
+                                </div>
+                                <p className="text-xs text-[#637545]/85 dark:text-[#D6DEC5]/60 mt-1">
                                     Soal tidak diisi
                                 </p>
                             </div>
@@ -789,15 +811,15 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
 
                 {/* 4. Category Performance Breakdown */}
                 {categoryStats.length > 0 && (
-                    <section className="bg-[#F4F4E6] dark:bg-[#252D1C] rounded-[28px] p-6 sm:p-7 mb-7 shadow-[0_6px_26px_rgba(69,82,48,0.05)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.28)]">
-                        <div className="flex items-center gap-2.5 mb-5">
-                            <BookOpen className="w-5 h-5 text-[#637545] dark:text-[#7B8E5C]" />
-                            <h3 className="font-bold text-[#455230] dark:text-[#D6DEC5]">
-                                Analisis Skor per Bidang Uji
+                    <section className="bg-[#F4F4E6] dark:bg-[#252D1C] border border-[#455230]/10 dark:border-[#D6DEC5]/10 rounded-[20px] p-6 mb-6 shadow-[0_2px_14px_rgba(69,82,48,0.04)] dark:shadow-none">
+                        <div className="flex items-center gap-2 pb-4 mb-5 border-b border-[#455230]/10 dark:border-[#D6DEC5]/10">
+                            <BookOpen className="w-4 h-4 stroke-[1.7] text-[#637545] dark:text-[#7B8E5C]" />
+                            <h3 className="font-semibold text-base text-[#455230] dark:text-[#D6DEC5]">
+                                Analisis skor per bidang uji
                             </h3>
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5">
                             {categoryStats.map((cat, idx) => {
                                 const percentage = cat.avgScore;
                                 let barColor = 'bg-rose-500';
@@ -806,17 +828,17 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
 
                                 return (
                                     <div key={idx} className="flex flex-col">
-                                        <div className="flex justify-between items-center mb-2">
-                                            <span className="text-xs font-extrabold text-[#455230] dark:text-[#D6DEC5] truncate max-w-[70%]">
+                                        <div className="flex justify-between items-baseline gap-3 mb-2">
+                                            <span className="text-sm font-medium text-[#455230] dark:text-[#D6DEC5] truncate">
                                                 {cat.name}
                                             </span>
-                                            <span className="text-xs font-bold text-[#637545] dark:text-[#D6DEC5]/80 tabular-nums">
-                                                {cat.avgScore}/100 ({cat.correct}/{cat.total} Soal)
+                                            <span className="text-xs font-mono font-medium text-[#637545] dark:text-[#D6DEC5]/75 tabular-nums shrink-0">
+                                                {cat.avgScore}/100 ({cat.correct}/{cat.total})
                                             </span>
                                         </div>
-                                        <div className="w-full h-2.5 bg-[#E5E7D3] dark:bg-[#161A11]/70 rounded-full overflow-hidden">
+                                        <div className="w-full h-2 bg-[#E5E7D3] dark:bg-[#161A11]/75 rounded-full overflow-hidden">
                                             <div
-                                                className={`h-full ${barColor} rounded-full transition-all duration-700`}
+                                                className={`h-full ${barColor} rounded-full transition-[width] duration-500 ease-out`}
                                                 style={{ width: `${percentage}%` }}
                                             />
                                         </div>
@@ -828,49 +850,49 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
                 )}
 
                 {/* 5. Filter Controls, Search Box & Explanations Toggles */}
-                <div className="bg-[#F4F4E6] dark:bg-[#252D1C] rounded-[28px] p-5 mb-6 shadow-[0_6px_26px_rgba(69,82,48,0.05)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.28)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                    <div className="flex flex-wrap items-center gap-2">
+                <div className="bg-[#F4F4E6] dark:bg-[#252D1C] border border-[#455230]/10 dark:border-[#D6DEC5]/10 rounded-[20px] p-4 mb-6 shadow-[0_2px_14px_rgba(69,82,48,0.04)] dark:shadow-none flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#EBEBD8]/80 dark:bg-[#161A11]/55 border border-[#455230]/10 dark:border-[#D6DEC5]/10">
                         <button
                             onClick={() => setActiveFilter('all')}
-                            className={`px-4 py-2 rounded-full text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-150 whitespace-nowrap tabular-nums cursor-pointer ${
                                 activeFilter === 'all'
                                     ? 'bg-[#455230] text-[#EBEBD8] dark:bg-[#7B8E5C] dark:text-[#161A11]'
-                                    : 'bg-[#E5E7D3]/80 text-[#455230] hover:bg-[#D8DEC2] dark:bg-[#161A11]/65 dark:text-[#D6DEC5]/85 dark:hover:bg-[#161A11]'
+                                    : 'text-[#455230] hover:bg-[#E5E7D3] dark:text-[#D6DEC5]/80 dark:hover:bg-[#252D1C]'
                             }`}
                         >
-                            Semua Soal ({questions.length})
+                            Semua ({questions.length})
                         </button>
                         <button
                             onClick={() => setActiveFilter('correct')}
-                            className={`px-4 py-2 rounded-full text-xs font-bold transition-colors whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-150 whitespace-nowrap tabular-nums cursor-pointer ${
                                 activeFilter === 'correct'
                                     ? 'bg-[#637545] text-[#EBEBD8] dark:bg-[#D6DEC5] dark:text-[#161A11]'
-                                    : 'bg-[#E5E7D3]/80 text-[#455230] hover:bg-[#D8DEC2] dark:bg-[#161A11]/65 dark:text-[#D6DEC5]/85 dark:hover:bg-[#161A11]'
+                                    : 'text-[#455230] hover:bg-[#E5E7D3] dark:text-[#D6DEC5]/80 dark:hover:bg-[#252D1C]'
                             }`}
                         >
                             Benar ({statsSummary.correct})
                         </button>
                         <button
                             onClick={() => setActiveFilter('incorrect')}
-                            className={`px-4 py-2 rounded-full text-xs font-bold transition-colors whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-150 whitespace-nowrap tabular-nums cursor-pointer ${
                                 activeFilter === 'incorrect'
                                     ? 'bg-rose-600 text-white'
-                                    : 'bg-rose-100/70 text-rose-800 hover:bg-rose-200/70 dark:bg-rose-950/35 dark:text-rose-300 dark:hover:bg-rose-950/55'
+                                    : 'text-rose-700 hover:bg-rose-100/70 dark:text-rose-300 dark:hover:bg-rose-950/50'
                             }`}
                         >
                             Salah / Tinjau ({statsSummary.incorrect + statsSummary.unanswered})
                         </button>
                     </div>
 
-                    <div className="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto">
-                        <div className="relative w-full sm:w-64">
-                            <Search className="w-4 h-4 text-[#637545] dark:text-[#7B8E5C] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <div className="flex flex-col sm:flex-row items-center gap-2.5 w-full lg:w-auto">
+                        <div className="relative w-full sm:w-60">
+                            <Search className="w-4 h-4 stroke-[1.7] text-[#637545] dark:text-[#7B8E5C] absolute left-3 top-1/2 -translate-y-1/2" />
                             <input
                                 type="text"
-                                placeholder="Cari soal & indikator..."
+                                placeholder="Cari soal atau indikator..."
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                className="w-full text-xs pl-9 pr-4 py-2.5 rounded-full bg-[#EBEBD8]/85 dark:bg-[#161A11]/75 text-[#455230] dark:text-[#D6DEC5] placeholder-[#637545]/60 dark:placeholder-[#D6DEC5]/45 border-0 focus:outline-none focus:ring-2 focus:ring-[#637545]/45 dark:focus:ring-[#7B8E5C]/60"
+                                className="w-full h-9 text-xs pl-9 pr-3.5 rounded-xl bg-[#EBEBD8]/80 dark:bg-[#161A11]/65 border border-[#455230]/12 dark:border-[#D6DEC5]/12 text-[#455230] dark:text-[#D6DEC5] placeholder-[#637545]/60 dark:placeholder-[#D6DEC5]/45 focus:outline-none focus:border-[#637545] dark:focus:border-[#7B8E5C] transition-colors duration-150"
                             />
                         </div>
 
@@ -878,23 +900,23 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
                             <button
                                 onClick={() => toggleAllExplanations(true)}
                                 title="Buka semua pembahasan soal"
-                                className="px-4 py-2 bg-[#E5E7D3]/80 dark:bg-[#161A11]/65 text-[#455230] dark:text-[#D6DEC5]/85 rounded-full text-xs font-bold hover:bg-[#D8DEC2] dark:hover:bg-[#7B8E5C]/30 flex items-center gap-1.5 w-1/2 sm:w-auto justify-center transition-colors cursor-pointer"
+                                className="h-9 px-3 bg-[#EBEBD8]/80 dark:bg-[#161A11]/65 border border-[#455230]/10 dark:border-[#D6DEC5]/10 text-[#455230] dark:text-[#D6DEC5]/85 rounded-xl text-xs font-medium hover:bg-[#E5E7D3] dark:hover:bg-[#7B8E5C]/25 flex items-center gap-1.5 flex-1 sm:flex-initial justify-center whitespace-nowrap transition-colors duration-150 cursor-pointer"
                             >
-                                <Eye className="w-3.5 h-3.5" /> Buka Semua
+                                <Eye className="w-3.5 h-3.5 stroke-[1.7]" /> Buka semua
                             </button>
                             <button
                                 onClick={() => toggleAllExplanations(false)}
                                 title="Sembunyikan semua pembahasan"
-                                className="px-4 py-2 bg-[#E5E7D3]/80 dark:bg-[#161A11]/65 text-[#455230] dark:text-[#D6DEC5]/85 rounded-full text-xs font-bold hover:bg-[#D8DEC2] dark:hover:bg-[#7B8E5C]/30 flex items-center gap-1.5 w-1/2 sm:w-auto justify-center transition-colors cursor-pointer"
+                                className="h-9 px-3 bg-[#EBEBD8]/80 dark:bg-[#161A11]/65 border border-[#455230]/10 dark:border-[#D6DEC5]/10 text-[#455230] dark:text-[#D6DEC5]/85 rounded-xl text-xs font-medium hover:bg-[#E5E7D3] dark:hover:bg-[#7B8E5C]/25 flex items-center gap-1.5 flex-1 sm:flex-initial justify-center whitespace-nowrap transition-colors duration-150 cursor-pointer"
                             >
-                                <EyeOff className="w-3.5 h-3.5" /> Tutup Semua
+                                <EyeOff className="w-3.5 h-3.5 stroke-[1.7]" /> Tutup semua
                             </button>
                         </div>
                     </div>
                 </div>
 
                 {/* 6. Question Breakdown Cards List */}
-                <div className="space-y-5">
+                <div className="space-y-4">
                     {filteredQuestions.length > 0 ? (
                         filteredQuestions.map(({ q, originalIndex }) => {
                             const ans = answers[originalIndex];
@@ -908,15 +930,15 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
                             return (
                                 <article
                                     key={originalIndex}
-                                    className="bg-[#F4F4E6] dark:bg-[#252D1C] rounded-[28px] shadow-[0_6px_26px_rgba(69,82,48,0.05)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.28)] overflow-hidden transition-transform duration-200"
+                                    className="bg-[#F4F4E6] dark:bg-[#252D1C] border border-[#455230]/10 dark:border-[#D6DEC5]/10 rounded-[20px] shadow-[0_2px_14px_rgba(69,82,48,0.04)] dark:shadow-none overflow-hidden"
                                 >
-                                    <div className="p-6 pb-3 flex flex-wrap items-center justify-between gap-4">
+                                    <div className="px-5 sm:px-6 py-4 border-b border-[#455230]/10 dark:border-[#D6DEC5]/10 flex flex-wrap items-center justify-between gap-3">
                                         <div className="flex flex-wrap items-center gap-2.5">
-                                            <span className="flex items-center justify-center w-8 h-8 rounded-full bg-[#E5E7D3] dark:bg-[#161A11]/70 text-[#455230] dark:text-[#D6DEC5] font-extrabold text-xs tabular-nums">
+                                            <span className="flex items-center justify-center w-8 h-8 rounded-lg bg-[#E5E7D3] dark:bg-[#161A11]/70 border border-[#455230]/10 dark:border-[#D6DEC5]/10 text-[#455230] dark:text-[#D6DEC5] font-semibold text-xs tabular-nums">
                                                 {originalIndex + 1}
                                             </span>
 
-                                            <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-[#637545] dark:text-[#D6DEC5]/80">
+                                            <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-[#637545] dark:text-[#D6DEC5]/75">
                                                 {q.category && <span>{q.category}</span>}
                                                 {q.category && q.cognitiveLevel && <span aria-hidden="true">·</span>}
                                                 {q.cognitiveLevel && <span>{q.cognitiveLevel}</span>}
@@ -925,31 +947,34 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
                                             </div>
                                         </div>
 
-                                        <div className="flex items-center gap-3">
+                                        <div className="flex items-center gap-3 text-xs sm:text-sm">
                                             {result?.status === 'loading' ? (
-                                                <span className="px-3.5 py-1.5 font-bold text-xs bg-[#E5E7D3] dark:bg-[#161A11]/65 text-[#637545] dark:text-[#D6DEC5]/85 rounded-full animate-pulse flex items-center gap-1.5">
-                                                    <RefreshCw className="w-3.5 h-3.5 animate-spin" /> Penilaian Gemini ...
+                                                <span className="font-medium text-xs text-[#637545] dark:text-[#D6DEC5]/80 flex items-center gap-1.5">
+                                                    <RefreshCw className="w-3.5 h-3.5 animate-spin" /> Menilai jawaban...
                                                 </span>
                                             ) : (
                                                 <>
                                                     <span
-                                                        className={`inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold ${
+                                                        className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
                                                             isCorrect
-                                                                ? 'bg-[#E1E3CB] text-[#455230] dark:bg-[#7B8E5C] dark:text-[#161A11]'
-                                                                : 'bg-rose-100/85 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200'
+                                                                ? 'text-[#455230] dark:text-[#7B8E5C]'
+                                                                : 'text-rose-700 dark:text-rose-300'
                                                         }`}
                                                     >
                                                         {isCorrect ? (
-                                                            <CheckCircle2 className="w-3.5 h-3.5" />
+                                                            <CheckCircle2 className="w-4 h-4 stroke-[1.8]" />
                                                         ) : (
-                                                            <XCircle className="w-3.5 h-3.5" />
+                                                            <XCircle className="w-4 h-4 stroke-[1.8]" />
                                                         )}
-                                                        {isCorrect ? 'Benar' : 'Perlu Revisi'}
+                                                        {isCorrect ? 'Benar' : 'Perlu revisi'}
+                                                    </span>
+                                                    <span aria-hidden="true" className="text-[#455230]/25 dark:text-[#D6DEC5]/25">
+                                                        ·
                                                     </span>
                                                     <span
-                                                        className={`text-sm font-black tabular-nums ${
+                                                        className={`font-mono text-sm font-semibold tabular-nums ${
                                                             score >= 70
-                                                                ? 'text-[#455230] dark:text-[#7B8E5C]'
+                                                                ? 'text-[#455230] dark:text-[#D6DEC5]'
                                                                 : 'text-rose-700 dark:text-rose-300'
                                                         }`}
                                                     >
@@ -960,7 +985,7 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
                                         </div>
                                     </div>
 
-                                    <div className="px-6 pb-2">
+                                    <div className="px-5 sm:px-6 pt-5 pb-2">
                                         {(() => {
                                             const currentNo = originalIndex + 1;
                                             const qActiveRef = questions.find(
@@ -982,16 +1007,16 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
                                                 `Wacana / Stimulus Soal ${qActiveRef.referenceIdFrom}-${qActiveRef.referenceIdTo}`;
 
                                             return (
-                                                <div className="mb-4 bg-[#EBEBD8]/75 dark:bg-[#161A11]/55 rounded-[22px] p-4 sm:p-5">
-                                                    <div className="flex items-center justify-between mb-2.5 text-xs font-bold text-[#637545] dark:text-[#D6DEC5]/80">
+                                                <div className="mb-4 bg-[#EBEBD8]/75 dark:bg-[#161A11]/55 border border-[#455230]/10 dark:border-[#D6DEC5]/10 rounded-[14px] p-4 sm:p-5">
+                                                    <div className="flex items-center justify-between mb-2.5 pb-2 border-b border-[#455230]/10 dark:border-[#D6DEC5]/10 text-xs font-semibold text-[#637545] dark:text-[#D6DEC5]/80">
                                                         <span>{refTitle}</span>
-                                                        <span>
+                                                        <span className="tabular-nums">
                                                             No. {qActiveRef.referenceIdFrom}-{qActiveRef.referenceIdTo}
                                                         </span>
                                                     </div>
 
                                                     {refType === 'text' && (
-                                                        <div className="prose dark:prose-invert max-w-none text-[#455230] dark:text-[#D6DEC5] font-serif leading-relaxed text-sm italic">
+                                                        <div className="prose dark:prose-invert max-w-[70ch] text-[#455230] dark:text-[#D6DEC5] font-serif leading-[1.7] text-sm">
                                                             <MathJaxComponent content={qActiveRef.referenceContent!} />
                                                         </div>
                                                     )}
@@ -1008,13 +1033,13 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
                                                                 : rawRef;
                                                             if (!resolvedRef) return null;
                                                             return (
-                                                                <div className="flex justify-center bg-white/95 p-3 rounded-2xl">
+                                                                <div className="flex justify-center bg-white p-3 rounded-xl border border-[#455230]/10">
                                                                     {resolvedRef.startsWith('data:image') ||
                                                                     resolvedRef.startsWith('http') ? (
                                                                         <img
                                                                             src={resolvedRef}
                                                                             alt={refTitle}
-                                                                            className="max-h-64 w-auto object-contain rounded-xl"
+                                                                            className="max-h-64 w-auto object-contain rounded-lg"
                                                                         />
                                                                     ) : (
                                                                         <div
@@ -1032,12 +1057,12 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
                                         })()}
 
                                         {q.indicator && (
-                                            <div className="text-xs font-semibold text-[#637545] dark:text-[#7B8E5C] mb-1.5">
+                                            <div className="text-xs font-medium text-[#637545] dark:text-[#7B8E5C] mb-2">
                                                 Indikator: {q.indicator}
                                             </div>
                                         )}
 
-                                        <div className="text-[#455230] dark:text-[#D6DEC5] text-[15px] leading-relaxed font-semibold font-serif">
+                                        <div className="text-[#455230] dark:text-[#D6DEC5] text-[15px] sm:text-base leading-[1.7] font-serif max-w-[70ch]">
                                             <MathJaxComponent content={q.question} />
                                         </div>
 
@@ -1058,11 +1083,11 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
                                                       : null;
                                             if (!resolvedDiagram) return null;
                                             return (
-                                                <div className="mt-4 p-3 bg-white/95 rounded-2xl">
+                                                <div className="mt-4 p-3 bg-white rounded-xl border border-[#455230]/10 inline-flex justify-center w-full">
                                                     <img
                                                         src={resolvedDiagram}
                                                         alt={`Diagram untuk Soal ${originalIndex + 1}`}
-                                                        className="max-h-80 w-auto object-contain mx-auto rounded-xl"
+                                                        className="max-h-80 w-auto object-contain mx-auto rounded-lg"
                                                         referrerPolicy="no-referrer"
                                                     />
                                                 </div>
@@ -1070,21 +1095,21 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
                                         })()}
 
                                         {q.latexTable && q.latexTable !== 'null' && (
-                                            <div className="mt-4 p-3 bg-[#EBEBD8]/65 dark:bg-[#161A11]/55 rounded-2xl">
+                                            <div className="mt-4 p-3 bg-[#EBEBD8]/65 dark:bg-[#161A11]/55 border border-[#455230]/10 dark:border-[#D6DEC5]/10 rounded-[14px]">
                                                 <LatexTableRenderer latexCode={q.latexTable} />
                                             </div>
                                         )}
                                     </div>
 
-                                    <div className="px-6 pb-5">
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
-                                            <div className="bg-[#EBEBD8]/75 dark:bg-[#161A11]/55 p-4 rounded-[20px] flex flex-col justify-between">
+                                    <div className="px-5 sm:px-6 pb-5">
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">
+                                            <div className="bg-[#EBEBD8]/75 dark:bg-[#161A11]/55 border border-[#455230]/10 dark:border-[#D6DEC5]/10 p-4 rounded-[14px] flex flex-col justify-between">
                                                 <div>
-                                                    <span className="text-[11px] font-bold text-[#637545] dark:text-[#D6DEC5]/75 block mb-2">
+                                                    <span className="text-xs font-medium text-[#637545] dark:text-[#D6DEC5]/70 block mb-2">
                                                         Jawaban Anda
                                                     </span>
                                                     {isImage ? (
-                                                        <div className="p-2 bg-white rounded-xl max-w-full overflow-hidden flex items-center justify-center">
+                                                        <div className="p-2 bg-white rounded-lg border border-[#455230]/10 max-w-full overflow-hidden flex items-center justify-center">
                                                             <img
                                                                 src={ans || ''}
                                                                 alt="Jawaban Tulis Tangan"
@@ -1093,7 +1118,7 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
                                                         </div>
                                                     ) : (
                                                         <div
-                                                            className={`font-semibold text-sm ${
+                                                            className={`font-medium text-sm leading-relaxed ${
                                                                 isCorrect
                                                                     ? 'text-[#455230] dark:text-[#D6DEC5]'
                                                                     : 'text-rose-700 dark:text-rose-300'
@@ -1108,12 +1133,12 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
                                             </div>
 
                                             {(!isCorrect || !isMcq) && (
-                                                <div className="bg-[#E5E7D3]/80 dark:bg-[#161A11]/70 p-4 rounded-[20px] flex flex-col justify-between">
+                                                <div className="bg-[#E5E7D3]/75 dark:bg-[#161A11]/70 border border-[#455230]/10 dark:border-[#D6DEC5]/10 p-4 rounded-[14px] flex flex-col justify-between">
                                                     <div>
-                                                        <span className="text-[11px] font-bold text-[#455230] dark:text-[#7B8E5C] block mb-2">
-                                                            {isMcq ? 'Kunci Jawaban Tepat' : 'Poin Utama Penilaian'}
+                                                        <span className="text-xs font-medium text-[#455230] dark:text-[#7B8E5C] block mb-2">
+                                                            {isMcq ? 'Kunci jawaban tepat' : 'Poin utama penilaian'}
                                                         </span>
-                                                        <div className="font-semibold text-sm text-[#455230] dark:text-[#D6DEC5]">
+                                                        <div className="font-medium text-sm leading-relaxed text-[#455230] dark:text-[#D6DEC5]">
                                                             <MathJaxComponent
                                                                 content={(() => {
                                                                     const rawKey = q.correctAnswer || '';
@@ -1152,16 +1177,16 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
                                     </div>
 
                                     {result?.status === 'done' && (
-                                        <div className="px-6 pb-5">
+                                        <div className="px-5 sm:px-6 pb-5">
                                             {!isCorrect ? (
-                                                <div className="p-4 rounded-[20px] bg-rose-100/65 dark:bg-rose-950/35">
+                                                <div className="p-4 rounded-[14px] bg-rose-100/55 dark:bg-rose-950/30 border border-rose-300/50 dark:border-rose-800/40">
                                                     <div className="flex items-center gap-2 mb-1.5">
-                                                        <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400" />
-                                                        <h4 className="font-bold text-xs text-rose-800 dark:text-rose-300">
-                                                            Analisis Koreksi
+                                                        <AlertTriangle className="w-4 h-4 stroke-[1.7] text-rose-600 dark:text-rose-400" />
+                                                        <h4 className="font-semibold text-xs text-rose-800 dark:text-rose-300">
+                                                            Analisis koreksi
                                                         </h4>
                                                     </div>
-                                                    <div className="text-xs text-[#455230] dark:text-[#D6DEC5] leading-relaxed font-medium min-w-0">
+                                                    <div className="text-xs sm:text-[13px] text-[#455230] dark:text-[#D6DEC5] leading-relaxed min-w-0">
                                                         <MathJaxComponent
                                                             content={
                                                                 result.mistakeAnalysis ||
@@ -1173,14 +1198,14 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
                                             ) : (
                                                 !isMcq &&
                                                 result.feedback && (
-                                                    <div className="p-4 rounded-[20px] bg-[#E5E7D3]/75 dark:bg-[#161A11]/60">
+                                                    <div className="p-4 rounded-[14px] bg-[#E5E7D3]/65 dark:bg-[#161A11]/55 border border-[#455230]/10 dark:border-[#D6DEC5]/10">
                                                         <div className="flex items-center gap-2 mb-1.5">
-                                                            <CheckCircle2 className="w-4 h-4 text-[#637545] dark:text-[#7B8E5C]" />
-                                                            <h4 className="font-bold text-xs text-[#455230] dark:text-[#D6DEC5]">
-                                                                Catatan Penilaian
+                                                            <CheckCircle2 className="w-4 h-4 stroke-[1.7] text-[#637545] dark:text-[#7B8E5C]" />
+                                                            <h4 className="font-semibold text-xs text-[#455230] dark:text-[#D6DEC5]">
+                                                                Catatan penilaian
                                                             </h4>
                                                         </div>
-                                                        <div className="text-xs text-[#455230] dark:text-[#D6DEC5] leading-relaxed font-medium min-w-0">
+                                                        <div className="text-xs sm:text-[13px] text-[#455230] dark:text-[#D6DEC5] leading-relaxed min-w-0">
                                                             <MathJaxComponent content={result.feedback} />
                                                         </div>
                                                     </div>
@@ -1189,25 +1214,25 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
                                         </div>
                                     )}
 
-                                    <div className="bg-[#E5E7D3]/50 dark:bg-[#161A11]/40">
+                                    <div className="border-t border-[#455230]/10 dark:border-[#D6DEC5]/10 bg-[#EBEBD8]/40 dark:bg-[#161A11]/35">
                                         <button
                                             onClick={() => toggleExplanation(originalIndex)}
-                                            className="w-full px-6 py-4 flex items-center justify-between text-[#455230] hover:bg-[#E5E7D3]/85 dark:text-[#D6DEC5] dark:hover:bg-[#161A11]/65 transition-colors focus:outline-none cursor-pointer"
+                                            className="w-full px-5 sm:px-6 py-3.5 flex items-center justify-between text-[#455230] hover:bg-[#E5E7D3]/65 dark:text-[#D6DEC5] dark:hover:bg-[#161A11]/55 transition-colors duration-150 focus:outline-none cursor-pointer"
                                         >
-                                            <span className="text-xs font-bold flex items-center gap-2">
-                                                <BookOpen className="w-4 h-4 text-[#637545] dark:text-[#7B8E5C] shrink-0" />
-                                                Pembahasan Terperinci
+                                            <span className="text-xs font-semibold flex items-center gap-2">
+                                                <BookOpen className="w-4 h-4 stroke-[1.7] text-[#637545] dark:text-[#7B8E5C] shrink-0" />
+                                                Pembahasan terperinci
                                             </span>
                                             {isExpanded ? (
-                                                <ChevronUp className="w-4 h-4 text-[#637545] dark:text-[#7B8E5C] shrink-0" />
+                                                <ChevronUp className="w-4 h-4 stroke-[1.7] text-[#637545] dark:text-[#7B8E5C] shrink-0" />
                                             ) : (
-                                                <ChevronDown className="w-4 h-4 text-[#637545] dark:text-[#7B8E5C] shrink-0" />
+                                                <ChevronDown className="w-4 h-4 stroke-[1.7] text-[#637545] dark:text-[#7B8E5C] shrink-0" />
                                             )}
                                         </button>
 
                                         {isExpanded && (
-                                            <div className="px-6 pb-6 pt-2 animate-fade-in">
-                                                <div className="text-sm text-[#455230] dark:text-[#D6DEC5] leading-relaxed font-medium prose dark:prose-invert max-w-none break-words min-w-0 font-serif">
+                                            <div className="px-5 sm:px-6 pb-6 pt-2 animate-fade-in">
+                                                <div className="text-sm sm:text-[15px] text-[#455230] dark:text-[#D6DEC5] leading-[1.75] prose dark:prose-invert max-w-[70ch] break-words min-w-0 font-serif">
                                                     <MathJaxComponent
                                                         content={
                                                             q.explanation || 'Pembahasan tidak tersedia.'
@@ -1221,12 +1246,12 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
                             );
                         })
                     ) : (
-                        <div className="bg-[#F4F4E6] dark:bg-[#252D1C] py-16 px-4 rounded-[28px] text-center shadow-[0_6px_26px_rgba(69,82,48,0.05)]">
-                            <HelpCircle className="w-12 h-12 text-[#9BA685] dark:text-[#7B8E5C] mx-auto mb-4" />
-                            <h4 className="font-bold text-[#455230] dark:text-[#D6DEC5] text-lg mb-1">
+                        <div className="bg-[#F4F4E6] dark:bg-[#252D1C] border border-dashed border-[#455230]/20 dark:border-[#D6DEC5]/20 py-14 px-6 rounded-[20px] text-center">
+                            <HelpCircle className="w-10 h-10 stroke-[1.5] text-[#9BA685] dark:text-[#7B8E5C] mx-auto mb-3" />
+                            <h4 className="font-semibold text-[#455230] dark:text-[#D6DEC5] text-base mb-1">
                                 Soal tidak ditemukan
                             </h4>
-                            <p className="text-sm text-[#637545] dark:text-[#D6DEC5]/80 max-w-sm mx-auto">
+                            <p className="text-sm text-[#637545] dark:text-[#D6DEC5]/75 max-w-sm mx-auto">
                                 Tidak ada butir soal yang sesuai dengan kata kunci pencarian atau filter Anda.
                             </p>
                             <button
@@ -1234,21 +1259,22 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
                                     setSearchQuery('');
                                     setActiveFilter('all');
                                 }}
-                                className="mt-4 px-5 py-2.5 bg-[#455230] hover:bg-[#637545] dark:bg-[#7B8E5C] dark:hover:bg-[#D6DEC5] dark:hover:text-[#161A11] rounded-full text-xs font-bold text-[#EBEBD8] dark:text-[#161A11] transition-colors cursor-pointer"
+                                className="mt-5 h-9 px-4 bg-[#455230] hover:bg-[#637545] dark:bg-[#7B8E5C] dark:hover:bg-[#D6DEC5] rounded-xl text-xs font-semibold text-[#EBEBD8] dark:text-[#161A11] transition-colors duration-150 cursor-pointer"
                             >
-                                Atur Ulang Filter
+                                Atur ulang filter
                             </button>
                         </div>
                     )}
                 </div>
 
                 {/* 7. Footer controls */}
-                <footer className="mt-12 text-center pb-20">
+                <footer className="mt-10 text-center pb-16">
                     <button
                         onClick={onRetake}
-                        className="inline-flex items-center gap-2.5 px-10 py-4 bg-[#455230] hover:bg-[#637545] dark:bg-[#7B8E5C] dark:hover:bg-[#D6DEC5] dark:hover:text-[#161A11] text-[#EBEBD8] dark:text-[#161A11] rounded-full font-bold text-base transition-all shadow-md hover:-translate-y-0.5 cursor-pointer"
+                        className="h-11 px-7 inline-flex items-center gap-2 bg-[#455230] hover:bg-[#637545] dark:bg-[#7B8E5C] dark:hover:bg-[#D6DEC5] text-[#EBEBD8] dark:text-[#161A11] rounded-xl font-semibold text-sm transition-colors duration-150 cursor-pointer"
                     >
-                        Kembali ke Beranda <ArrowRight className="w-5 h-5" />
+                        <span>Kembali ke Beranda</span>
+                        <ArrowRight className="w-4 h-4 stroke-[1.7]" />
                     </button>
                 </footer>
             </div>

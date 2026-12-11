@@ -26,52 +26,32 @@ export interface ArchiveCardPalette {
 
 export const ARCHIVE_CARD_PALETTES: ArchiveCardPalette[] = [
     {
-        // Deep Royal Blue -> Soft Sky
-        gradientBottom: 'rgba(59, 130, 246, 0.34)',
-        gradientMid: 'rgba(96, 165, 250, 0.14)',
-        shadowLight: '0 14px 28px -10px rgba(59, 130, 246, 0.32)',
-        shadowDark: '0 14px 30px -10px rgba(37, 99, 235, 0.45)',
-        accentBorder: 'rgba(96, 165, 250, 0.32)',
+        gradientBottom: 'rgba(123, 142, 92, 0.14)',
+        gradientMid: 'rgba(123, 142, 92, 0.05)',
+        shadowLight: '0 2px 12px rgba(69, 82, 48, 0.05)',
+        shadowDark: 'none',
+        accentBorder: 'rgba(123, 142, 92, 0.24)',
     },
     {
-        // Olive Sage Accent
-        gradientBottom: 'rgba(123, 142, 92, 0.36)',
-        gradientMid: 'rgba(214, 222, 197, 0.16)',
-        shadowLight: '0 14px 28px -10px rgba(99, 117, 69, 0.32)',
-        shadowDark: '0 14px 30px -10px rgba(123, 142, 92, 0.44)',
-        accentBorder: 'rgba(123, 142, 92, 0.35)',
+        gradientBottom: 'rgba(99, 117, 69, 0.14)',
+        gradientMid: 'rgba(155, 166, 133, 0.05)',
+        shadowLight: '0 2px 12px rgba(69, 82, 48, 0.05)',
+        shadowDark: 'none',
+        accentBorder: 'rgba(155, 166, 133, 0.26)',
     },
     {
-        // Warm Amber / Ochre
-        gradientBottom: 'rgba(217, 119, 6, 0.32)',
-        gradientMid: 'rgba(245, 158, 11, 0.13)',
-        shadowLight: '0 14px 28px -10px rgba(217, 119, 6, 0.30)',
-        shadowDark: '0 14px 30px -10px rgba(217, 119, 6, 0.42)',
-        accentBorder: 'rgba(245, 158, 11, 0.32)',
+        gradientBottom: 'rgba(155, 166, 133, 0.15)',
+        gradientMid: 'rgba(214, 222, 197, 0.05)',
+        shadowLight: '0 2px 12px rgba(69, 82, 48, 0.05)',
+        shadowDark: 'none',
+        accentBorder: 'rgba(123, 142, 92, 0.20)',
     },
     {
-        // Soft Rose / Coral
-        gradientBottom: 'rgba(225, 29, 72, 0.28)',
-        gradientMid: 'rgba(251, 113, 133, 0.12)',
-        shadowLight: '0 14px 28px -10px rgba(225, 29, 72, 0.28)',
-        shadowDark: '0 14px 30px -10px rgba(225, 29, 72, 0.42)',
-        accentBorder: 'rgba(251, 113, 133, 0.30)',
-    },
-    {
-        // Teal / Cyan
-        gradientBottom: 'rgba(13, 148, 136, 0.33)',
-        gradientMid: 'rgba(45, 212, 191, 0.13)',
-        shadowLight: '0 14px 28px -10px rgba(13, 148, 136, 0.30)',
-        shadowDark: '0 14px 30px -10px rgba(20, 184, 166, 0.44)',
-        accentBorder: 'rgba(45, 212, 191, 0.32)',
-    },
-    {
-        // Olive Sage
-        gradientBottom: 'rgba(99, 117, 69, 0.36)',
-        gradientMid: 'rgba(155, 166, 133, 0.16)',
-        shadowLight: '0 14px 28px -10px rgba(99, 117, 69, 0.32)',
-        shadowDark: '0 14px 30px -10px rgba(214, 222, 197, 0.24)',
-        accentBorder: 'rgba(155, 166, 133, 0.38)',
+        gradientBottom: 'rgba(69, 82, 48, 0.11)',
+        gradientMid: 'rgba(123, 142, 92, 0.04)',
+        shadowLight: '0 2px 12px rgba(69, 82, 48, 0.05)',
+        shadowDark: 'none',
+        accentBorder: 'rgba(155, 166, 133, 0.24)',
     },
 ];
 
