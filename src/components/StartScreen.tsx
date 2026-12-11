@@ -529,18 +529,19 @@ const StartScreen: React.FC<StartScreenProps> = ({
                 <img
                     src="/assets/OtakPNG.png"
                     alt="Belajar Soal"
-                    className="w-11 h-11 object-contain select-none shrink-0"
+                    className="w-11 h-11 object-contain select-none shrink-0 intro-logo-fade-in"
                     referrerPolicy="no-referrer"
                 />
 
                 <nav className="flex flex-col items-center gap-3.5 w-full" aria-label="Menu Utama">
-                    {navItems.map((item) => {
+                    {navItems.map((item, idx) => {
                         const Icon = item.icon;
                         const isActive = activeView === item.id;
                         return (
                             <button
                                 key={item.id}
                                 type="button"
+                                style={{ animationDelay: `${120 + idx * 80}ms` }}
                                 onClick={() => {
                                     if (item.id === 'input') {
                                         setJsonInputError(null);
@@ -551,7 +552,7 @@ const StartScreen: React.FC<StartScreenProps> = ({
                                     setActiveView(item.id);
                                 }}
                                 aria-label={item.label}
-                                className={`sidebar-rail-btn group relative w-12 h-12 rounded-2xl flex items-center justify-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#637545] dark:focus-visible:ring-[#7B8E5C] ${
+                                className={`sidebar-rail-btn intro-swipe-utd group relative w-12 h-12 rounded-2xl flex items-center justify-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#637545] dark:focus-visible:ring-[#7B8E5C] ${
                                     isActive
                                         ? 'bg-[#455230] text-[#EBEBD8] dark:bg-[#7B8E5C] dark:text-[#161A11] shadow-md'
                                         : 'text-[#455230] dark:text-[#D6DEC5]/80 hover:bg-[#637545] hover:text-[#EBEBD8] dark:hover:bg-[#7B8E5C] dark:hover:text-[#161A11]'
@@ -571,7 +572,7 @@ const StartScreen: React.FC<StartScreenProps> = ({
             <main className="flex-1 min-w-0 flex flex-col px-6 sm:px-10 py-7 sm:py-9 font-times">
                 {/* Top-Left Brand Title in Great Vibes */}
                 <header className="flex items-center mb-8">
-                    <h1 className="font-great-vibes text-5xl sm:text-6xl leading-none text-[#455230] dark:text-[#D6DEC5] tracking-normal select-none">
+                    <h1 className="font-great-vibes text-5xl sm:text-6xl leading-none text-[#455230] dark:text-[#D6DEC5] tracking-normal select-none intro-swipe-ltr">
                         Belajar Soal
                     </h1>
                 </header>
@@ -604,8 +605,9 @@ const StartScreen: React.FC<StartScreenProps> = ({
                                     role="switch"
                                     aria-checked={useDesmos}
                                     disabled={isImportingJson}
+                                    style={{ animationDelay: '180ms' }}
                                     onClick={() => setUseDesmos((prev) => !prev)}
-                                    className={`inline-flex items-center gap-3 px-4 py-2 rounded-full text-sm font-bold transition-all cursor-pointer disabled:opacity-50 ${
+                                    className={`intro-swipe-utd inline-flex items-center gap-3 px-4 py-2 rounded-full text-sm font-bold transition-all cursor-pointer disabled:opacity-50 ${
                                         useDesmos
                                             ? 'bg-[#637545] text-[#EBEBD8] dark:bg-[#7B8E5C] dark:text-[#161A11] shadow-sm'
                                             : 'bg-[#E5E7D3] text-[#455230] hover:bg-[#D8DEC2] dark:bg-[#161A11]/75 dark:text-[#D6DEC5]/80 dark:hover:bg-[#161A11]'
@@ -657,8 +659,9 @@ const StartScreen: React.FC<StartScreenProps> = ({
                                 <button
                                     type="button"
                                     disabled={isImportingJson || !jsonInputText.trim()}
+                                    style={{ animationDelay: '260ms' }}
                                     onClick={handleImportJsonToCbt}
-                                    className="inline-flex items-center gap-2.5 px-8 py-3.5 rounded-full bg-[#455230] hover:bg-[#637545] disabled:bg-[#9BA685]/45 dark:bg-[#7B8E5C] dark:hover:bg-[#D6DEC5] dark:hover:text-[#161A11] dark:disabled:bg-[#161A11]/55 dark:disabled:text-[#D6DEC5]/40 text-[#EBEBD8] dark:text-[#161A11] text-sm font-bold shadow-sm transition-all cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
+                                    className="intro-swipe-utd inline-flex items-center gap-2.5 px-8 py-3.5 rounded-full bg-[#455230] hover:bg-[#637545] disabled:bg-[#9BA685]/45 dark:bg-[#7B8E5C] dark:hover:bg-[#D6DEC5] dark:hover:text-[#161A11] dark:disabled:bg-[#161A11]/55 dark:disabled:text-[#D6DEC5]/40 text-[#EBEBD8] dark:text-[#161A11] text-sm font-bold shadow-sm transition-all cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
                                 >
                                     <Play className="w-4 h-4 fill-current" />
                                     <span>{isImportingJson ? 'Memproses...' : 'Masuk ke CBT'}</span>
@@ -690,7 +693,8 @@ const StartScreen: React.FC<StartScreenProps> = ({
                                     />
                                     <label
                                         htmlFor="area-buku-upload"
-                                        className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#455230] hover:bg-[#637545] dark:bg-[#7B8E5C] dark:hover:bg-[#D6DEC5] dark:hover:text-[#161A11] text-[#EBEBD8] dark:text-[#161A11] text-sm font-bold shadow-sm transition-all cursor-pointer whitespace-nowrap"
+                                        style={{ animationDelay: '180ms' }}
+                                        className="intro-swipe-utd inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#455230] hover:bg-[#637545] dark:bg-[#7B8E5C] dark:hover:bg-[#D6DEC5] dark:hover:text-[#161A11] text-[#EBEBD8] dark:text-[#161A11] text-sm font-bold shadow-sm transition-all cursor-pointer whitespace-nowrap"
                                     >
                                         <Upload className="w-4 h-4" />
                                         <span>Upload PDF / MD</span>
@@ -904,25 +908,28 @@ const StartScreen: React.FC<StartScreenProps> = ({
                                             <div className="relative z-10 flex items-center justify-end gap-2.5 pt-6">
                                                 <button
                                                     type="button"
+                                                    style={{ animationDelay: `${160 + Math.min(idx, 7) * 45}ms` }}
                                                     onClick={() => handleRetakeArchive(item)}
                                                     title={isUngraded ? 'Lanjutkan Mengerjakan' : 'Kerjakan Ulang'}
                                                     aria-label={`${isUngraded ? 'Lanjutkan' : 'Kerjakan ulang'} ${item.subject}`}
-                                                    className="w-10 h-10 rounded-full bg-[#EBEBD8]/90 dark:bg-[#161A11]/85 hover:bg-[#455230] hover:text-[#EBEBD8] dark:hover:bg-[#7B8E5C] dark:hover:text-[#161A11] text-[#455230] dark:text-[#D6DEC5] flex items-center justify-center shadow-sm transition-colors cursor-pointer"
+                                                    className="intro-swipe-utd w-10 h-10 rounded-full bg-[#EBEBD8]/90 dark:bg-[#161A11]/85 hover:bg-[#455230] hover:text-[#EBEBD8] dark:hover:bg-[#7B8E5C] dark:hover:text-[#161A11] text-[#455230] dark:text-[#D6DEC5] flex items-center justify-center shadow-sm transition-colors cursor-pointer"
                                                 >
                                                     <Play className="w-4 h-4 fill-current" />
                                                 </button>
                                                 <button
                                                     type="button"
                                                     disabled={isUngraded}
+                                                    style={{ animationDelay: `${210 + Math.min(idx, 7) * 45}ms` }}
                                                     onClick={() => onViewArchiveResult(item)}
                                                     title={isUngraded ? 'Belum dinilai' : 'Lihat Hasil'}
                                                     aria-label={`Lihat hasil ${item.subject}`}
-                                                    className="w-10 h-10 rounded-full bg-[#EBEBD8]/90 dark:bg-[#161A11]/85 hover:bg-[#637545] hover:text-[#EBEBD8] dark:hover:bg-[#D6DEC5] dark:hover:text-[#161A11] text-[#455230] dark:text-[#D6DEC5] flex items-center justify-center shadow-sm transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-[#EBEBD8]/90 disabled:hover:text-[#455230] dark:disabled:hover:bg-[#161A11]/85 dark:disabled:hover:text-[#D6DEC5]"
+                                                    className="intro-swipe-utd w-10 h-10 rounded-full bg-[#EBEBD8]/90 dark:bg-[#161A11]/85 hover:bg-[#637545] hover:text-[#EBEBD8] dark:hover:bg-[#D6DEC5] dark:hover:text-[#161A11] text-[#455230] dark:text-[#D6DEC5] flex items-center justify-center shadow-sm transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-[#EBEBD8]/90 disabled:hover:text-[#455230] dark:disabled:hover:bg-[#161A11]/85 dark:disabled:hover:text-[#D6DEC5]"
                                                 >
                                                     <BarChart3 className="w-4 h-4" />
                                                 </button>
                                                 <button
                                                     type="button"
+                                                    style={{ animationDelay: `${260 + Math.min(idx, 7) * 45}ms` }}
                                                     onClick={() =>
                                                         setPendingDelete({
                                                             kind: 'archive',
@@ -932,7 +939,7 @@ const StartScreen: React.FC<StartScreenProps> = ({
                                                     }
                                                     title="Hapus"
                                                     aria-label={`Hapus ${item.subject}`}
-                                                    className="w-10 h-10 rounded-full bg-[#EBEBD8]/90 dark:bg-[#161A11]/85 hover:bg-rose-600 hover:text-white dark:hover:bg-rose-500 text-[#455230] dark:text-[#D6DEC5] flex items-center justify-center shadow-sm transition-colors cursor-pointer"
+                                                    className="intro-swipe-utd w-10 h-10 rounded-full bg-[#EBEBD8]/90 dark:bg-[#161A11]/85 hover:bg-rose-600 hover:text-white dark:hover:bg-rose-500 text-[#455230] dark:text-[#D6DEC5] flex items-center justify-center shadow-sm transition-colors cursor-pointer"
                                                 >
                                                     <Trash2 className="w-4 h-4" />
                                                 </button>
