@@ -51,6 +51,48 @@ interface ResultScreenProps {
     savedArchive?: ExamArchiveItem | null;
 }
 
+const stripChoicePrefix = (text: string): string =>
+    text
+        .replace(
+            /^\s*(?:\*\*|__)?(?:\\textbf\{)?(?:\([A-Ea-e]\)|[A-Ea-e][\.\)])(?:\})?(?:\*\*|__)?(?:\s+|(?=\$|\())/,
+            ''
+        )
+        .trim();
+
+const formatChoiceLabel = (index: number, choiceText: string): string => {
+    const letter = String.fromCharCode(65 + index);
+    const cleaned = stripChoicePrefix(choiceText);
+    return `${letter}. ${cleaned || choiceText.trim()}`;
+};
+
+const resolveFormattedCorrectChoice = (rawKey: string, choices?: string[]): string => {
+    const trimmedKey = (rawKey || '').trim();
+    if (!choices || choices.length === 0) return trimmedKey;
+
+    const exactIdx = choices.indexOf(rawKey);
+    if (exactIdx !== -1) {
+        return formatChoiceLabel(exactIdx, choices[exactIdx]);
+    }
+
+    const idxUpper = ['A', 'B', 'C', 'D', 'E'].indexOf(trimmedKey.toUpperCase());
+    if (idxUpper !== -1 && choices[idxUpper]) {
+        return formatChoiceLabel(idxUpper, choices[idxUpper]);
+    }
+
+    const idxNum = parseInt(trimmedKey, 10);
+    if (!isNaN(idxNum) && String(idxNum) === trimmedKey && choices[idxNum]) {
+        return formatChoiceLabel(idxNum, choices[idxNum]);
+    }
+
+    const strippedKey = stripChoicePrefix(trimmedKey);
+    const strippedIdx = choices.findIndex((c) => stripChoicePrefix(c) === strippedKey);
+    if (strippedIdx !== -1) {
+        return formatChoiceLabel(strippedIdx, choices[strippedIdx]);
+    }
+
+    return trimmedKey;
+};
+
 const ResultScreen: React.FC<ResultScreenProps> = ({
     userData,
     questions,
@@ -181,35 +223,11 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
                     }
                 }
 
-                let displayCorrectAnswer = correctText;
-                if (q.choices) {
-                    const idx = ['A', 'B', 'C', 'D', 'E'].indexOf(correctText.toUpperCase());
-                    if (idx !== -1 && q.choices[idx]) {
-                        displayCorrectAnswer = `${String.fromCharCode(97 + idx)}. ${q.choices[idx]}`;
-                    } else {
-                        const idxLower = ['a', 'b', 'c', 'd', 'e'].indexOf(correctText.toLowerCase());
-                        if (idxLower !== -1 && q.choices[idxLower]) {
-                            displayCorrectAnswer = `${String.fromCharCode(97 + idxLower)}. ${
-                                q.choices[idxLower]
-                            }`;
-                        } else {
-                            const idxNum = parseInt(correctText, 10);
-                            if (!isNaN(idxNum) && q.choices[idxNum]) {
-                                displayCorrectAnswer = `${String.fromCharCode(97 + idxNum)}. ${
-                                    q.choices[idxNum]
-                                }`;
-                            }
-                        }
-                    }
-                }
-
                 initialResults[i] = {
                     score: isCorrect ? 100 : 0,
                     isCorrect,
                     feedback: isCorrect ? 'Jawaban Tepat.' : 'Jawaban Kurang Tepat.',
-                    mistakeAnalysis: isCorrect
-                        ? ''
-                        : `Anda memilih opsi yang belum tepat. Jawaban yang benar adalah: ${displayCorrectAnswer}.`,
+                    mistakeAnalysis: '',
                     status: 'done',
                 };
             } else {
@@ -1125,7 +1143,16 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
                                                             }`}
                                                         >
                                                             <MathJaxComponent
-                                                                content={ans || 'Tidak ada jawaban yang diisi.'}
+                                                                content={(() => {
+                                                                    if (!ans) return 'Tidak ada jawaban yang diisi.';
+                                                                    if (isMcq && q.choices) {
+                                                                        const chosenIdx = q.choices.indexOf(ans);
+                                                                        if (chosenIdx !== -1) {
+                                                                            return formatChoiceLabel(chosenIdx, ans);
+                                                                        }
+                                                                    }
+                                                                    return ans;
+                                                                })()}
                                                             />
                                                         </div>
                                                     )}
@@ -1140,34 +1167,12 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
                                                         </span>
                                                         <div className="font-medium text-sm leading-relaxed text-[#455230] dark:text-[#D6DEC5]">
                                                             <MathJaxComponent
-                                                                content={(() => {
-                                                                    const rawKey = q.correctAnswer || '';
-                                                                    if (q.choices) {
-                                                                        const idx = ['A', 'B', 'C', 'D', 'E'].indexOf(
-                                                                            rawKey.toUpperCase()
-                                                                        );
-                                                                        if (idx !== -1 && q.choices[idx]) {
-                                                                            return `${String.fromCharCode(
-                                                                                97 + idx
-                                                                            )}. ${q.choices[idx]}`;
-                                                                        }
-                                                                        const idxLower = ['a', 'b', 'c', 'd', 'e'].indexOf(
-                                                                            rawKey.toLowerCase()
-                                                                        );
-                                                                        if (idxLower !== -1 && q.choices[idxLower]) {
-                                                                            return `${String.fromCharCode(
-                                                                                97 + idxLower
-                                                                            )}. ${q.choices[idxLower]}`;
-                                                                        }
-                                                                        const idxNum = parseInt(rawKey, 10);
-                                                                        if (!isNaN(idxNum) && q.choices[idxNum]) {
-                                                                            return `${String.fromCharCode(
-                                                                                97 + idxNum
-                                                                            )}. ${q.choices[idxNum]}`;
-                                                                        }
-                                                                    }
-                                                                    return rawKey || 'Tinjau pembahasan detail.';
-                                                                })()}
+                                                                content={
+                                                                    resolveFormattedCorrectChoice(
+                                                                        q.correctAnswer || '',
+                                                                        isMcq ? q.choices : undefined
+                                                                    ) || 'Tinjau pembahasan detail.'
+                                                                }
                                                             />
                                                         </div>
                                                     </div>
@@ -1176,7 +1181,7 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
                                         </div>
                                     </div>
 
-                                    {result?.status === 'done' && (
+                                    {result?.status === 'done' && !isMcq && (!isCorrect || Boolean(result.feedback)) && (
                                         <div className="px-5 sm:px-6 pb-5">
                                             {!isCorrect ? (
                                                 <div className="p-4 rounded-[14px] bg-rose-100/55 dark:bg-rose-950/30 border border-rose-300/50 dark:border-rose-800/40">
@@ -1196,7 +1201,6 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
                                                     </div>
                                                 </div>
                                             ) : (
-                                                !isMcq &&
                                                 result.feedback && (
                                                     <div className="p-4 rounded-[14px] bg-[#E5E7D3]/65 dark:bg-[#161A11]/55 border border-[#455230]/10 dark:border-[#D6DEC5]/10">
                                                         <div className="flex items-center gap-2 mb-1.5">
