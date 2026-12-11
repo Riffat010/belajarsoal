@@ -20,7 +20,7 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
 
     return (
         <div
-            className="fixed inset-0 bg-[#092328]/55 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-fade-in"
+            className="fixed inset-0 bg-[#092328]/55 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fade-in"
             aria-modal="true"
             role="dialog"
             onClick={onClose}

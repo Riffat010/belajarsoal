@@ -30,6 +30,7 @@ import {
     EyeOff,
     Check,
     Copy,
+    Home,
 } from 'lucide-react';
 import { useLanguage, LanguageToggle } from '../contexts/LanguageContext';
 
@@ -578,15 +579,15 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
                             onClick={onRetake}
                             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#455230] hover:bg-[#637545] dark:bg-[#2A835F] dark:hover:bg-[#8BBB92] dark:hover:text-[#092328] text-[#EBEBD8] dark:text-[#EAF5EC] font-bold text-xs sm:text-sm shadow-sm transition-colors cursor-pointer"
                         >
-                            <RefreshCw className="w-4 h-4" />
-                            <span>{t.retakeExamButton}</span>
+                            <Home className="w-4 h-4" />
+                            <span>Beranda</span>
                         </button>
                     </div>
                 </header>
 
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-7">
                     {/* 2. Primary Score Card */}
-                    <section className="lg:col-span-5 bg-[#F4F4E6] dark:bg-[#12544F]/92 rounded-[28px] shadow-[0_6px_26px_rgba(69,82,48,0.05)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.24)] p-6 sm:p-7 flex flex-col justify-between">
+                    <section className="lg:col-span-5 bg-[#F4F4E6] dark:bg-[#12544F] rounded-[28px] shadow-[0_6px_26px_rgba(69,82,48,0.05)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.24)] p-6 sm:p-7 flex flex-col justify-between">
                         <div>
                             <div className="flex items-center gap-4 mb-6 pb-2">
                                 <div className="relative">
@@ -601,8 +602,8 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
                                             <User className="w-7 h-7" />
                                         </div>
                                     )}
-                                    <span className="absolute bottom-0 right-0 w-4.5 h-4.5 bg-[#637545] dark:bg-[#8BBB92] rounded-full flex items-center justify-center text-white dark:text-[#092328] font-bold">
-                                        <Check className="w-2.5 h-2.5 stroke-[3]" />
+                                    <span className="absolute bottom-0 right-0 w-5 h-5 bg-[#637545] dark:bg-[#8BBB92] rounded-full flex items-center justify-center text-white dark:text-[#092328] font-bold">
+                                        <Check className="w-3 h-3 stroke-[3]" />
                                     </span>
                                 </div>
                                 <div>
@@ -660,7 +661,7 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
 
                     {/* 3. Stats Summary (Borderless Material You Tonal Tiles) */}
                     <section className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-4">
-                        <div className="bg-[#F4F4E6] dark:bg-[#12544F]/92 p-5 rounded-[28px] shadow-[0_6px_24px_rgba(69,82,48,0.05)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.22)] flex flex-col justify-between">
+                        <div className="bg-[#F4F4E6] dark:bg-[#12544F] p-5 rounded-[28px] shadow-[0_6px_24px_rgba(69,82,48,0.05)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.22)] flex flex-col justify-between">
                             <div className="flex items-center justify-between mb-2">
                                 <span className="text-xs font-bold text-[#637545] dark:text-[#8BBB92]">
                                     Akurasi Soal
@@ -677,7 +678,7 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
                             </div>
                         </div>
 
-                        <div className="bg-[#F4F4E6] dark:bg-[#12544F]/92 p-5 rounded-[28px] shadow-[0_6px_24px_rgba(69,82,48,0.05)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.22)] flex flex-col justify-between">
+                        <div className="bg-[#F4F4E6] dark:bg-[#12544F] p-5 rounded-[28px] shadow-[0_6px_24px_rgba(69,82,48,0.05)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.22)] flex flex-col justify-between">
                             <div className="flex items-center justify-between mb-2">
                                 <span className="text-xs font-bold text-[#637545] dark:text-[#8BBB92]">
                                     Durasi Ujian
@@ -694,7 +695,7 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
                             </div>
                         </div>
 
-                        <div className="bg-[#F4F4E6] dark:bg-[#12544F]/92 p-5 rounded-[28px] shadow-[0_6px_24px_rgba(69,82,48,0.05)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.22)] flex flex-col justify-between">
+                        <div className="bg-[#F4F4E6] dark:bg-[#12544F] p-5 rounded-[28px] shadow-[0_6px_24px_rgba(69,82,48,0.05)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.22)] flex flex-col justify-between">
                             <div className="flex items-center justify-between mb-2">
                                 <span className="text-xs font-bold text-[#637545] dark:text-[#8BBB92]">
                                     Rata-rata Pace
@@ -749,7 +750,7 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
                             </div>
                         </div>
 
-                        <div className="bg-[#F4F4E6] dark:bg-[#12544F]/92 p-5 rounded-[28px] shadow-[0_6px_24px_rgba(69,82,48,0.05)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.22)] flex flex-col justify-between">
+                        <div className="bg-[#F4F4E6] dark:bg-[#12544F] p-5 rounded-[28px] shadow-[0_6px_24px_rgba(69,82,48,0.05)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.22)] flex flex-col justify-between">
                             <div className="flex items-center justify-between mb-2">
                                 <span className="text-xs font-bold text-[#637545] dark:text-[#8BBB92]">
                                     Dilewati
@@ -773,7 +774,7 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
 
                 {/* 4. Category Performance Breakdown */}
                 {categoryStats.length > 0 && (
-                    <section className="bg-[#F4F4E6] dark:bg-[#12544F]/92 rounded-[28px] p-6 sm:p-7 mb-7 shadow-[0_6px_26px_rgba(69,82,48,0.05)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.24)]">
+                    <section className="bg-[#F4F4E6] dark:bg-[#12544F] rounded-[28px] p-6 sm:p-7 mb-7 shadow-[0_6px_26px_rgba(69,82,48,0.05)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.24)]">
                         <div className="flex items-center gap-2.5 mb-5">
                             <BookOpen className="w-5 h-5 text-[#637545] dark:text-[#8BBB92]" />
                             <h3 className="font-bold text-[#455230] dark:text-[#EAF5EC]">
@@ -812,8 +813,8 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
                 )}
 
                 {/* 5. Filter Controls, Search Box & Explanations Toggles */}
-                <div className="bg-[#F4F4E6] dark:bg-[#12544F]/92 rounded-[28px] p-5 mb-6 shadow-[0_6px_26px_rgba(69,82,48,0.05)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.24)] flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0">
+                <div className="bg-[#F4F4E6] dark:bg-[#12544F] rounded-[28px] p-5 mb-6 shadow-[0_6px_26px_rgba(69,82,48,0.05)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.24)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div className="flex flex-wrap items-center gap-2">
                         <button
                             onClick={() => setActiveFilter('all')}
                             className={`px-4 py-2 rounded-full text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
@@ -846,7 +847,7 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
                         </button>
                     </div>
 
-                    <div className="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
+                    <div className="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto">
                         <div className="relative w-full sm:w-64">
                             <Search className="w-4 h-4 text-[#637545] dark:text-[#8BBB92] absolute left-3.5 top-1/2 -translate-y-1/2" />
                             <input
@@ -892,7 +893,7 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
                             return (
                                 <article
                                     key={originalIndex}
-                                    className="bg-[#F4F4E6] dark:bg-[#12544F]/92 rounded-[28px] shadow-[0_6px_26px_rgba(69,82,48,0.05)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.24)] overflow-hidden transition-transform duration-200"
+                                    className="bg-[#F4F4E6] dark:bg-[#12544F] rounded-[28px] shadow-[0_6px_26px_rgba(69,82,48,0.05)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.24)] overflow-hidden transition-transform duration-200"
                                 >
                                     <div className="p-6 pb-3 flex flex-wrap items-center justify-between gap-4">
                                         <div className="flex flex-wrap items-center gap-2.5">

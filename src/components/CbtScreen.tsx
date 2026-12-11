@@ -535,7 +535,7 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                                 <div className="flex flex-col items-center">
                                     {effectiveRefContent ? (
                                         <div
-                                            className="relative cursor-zoom-in hover:opacity-95 transition-opacity group flex justify-center bg-white/95 p-3 rounded-2xl shadow-xs"
+                                            className="relative cursor-zoom-in hover:opacity-95 transition-opacity group flex justify-center bg-white/95 p-3 rounded-2xl shadow-sm"
                                             onClick={() => setIsModalOpen(true)}
                                         >
                                             {effectiveRefContent.startsWith('data:image') ||
@@ -568,7 +568,7 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                     {effectiveDiagram ? (
                         <div className="w-full flex justify-center">
                             <div
-                                className="relative cursor-zoom-in hover:opacity-95 transition-opacity group flex justify-center bg-white/95 p-3 rounded-2xl shadow-xs"
+                                className="relative cursor-zoom-in hover:opacity-95 transition-opacity group flex justify-center bg-white/95 p-3 rounded-2xl shadow-sm"
                                 onClick={() => setIsModalOpen(true)}
                             >
                                 {effectiveDiagram.startsWith('data:image') || effectiveDiagram.startsWith('http') ? (
@@ -718,7 +718,7 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
             {/* 2. SPLIT HORIZONTAL CONTENT AREA */}
             <div className="flex-1 h-[calc(100vh-64px)] overflow-hidden p-3 sm:p-5 pt-1 sm:pt-2 flex flex-col lg:flex-row gap-4 sm:gap-5">
                 {/* LEFT PANEL: STIMULUS & QUESTION SHEET */}
-                <div className="flex-1 h-full overflow-y-auto rounded-[28px] p-5 sm:p-8 flex flex-col gap-5 bg-[#F4F4E6] dark:bg-[#12544F]/92 shadow-[0_6px_28px_rgba(69,82,48,0.05)] dark:shadow-[0_8px_30px_rgba(0,0,0,0.22)]">
+                <div className="flex-1 h-full overflow-y-auto rounded-[28px] p-5 sm:p-8 flex flex-col gap-5 bg-[#F4F4E6] dark:bg-[#12544F] shadow-[0_6px_28px_rgba(69,82,48,0.05)] dark:shadow-[0_8px_30px_rgba(0,0,0,0.22)]">
                     <div className="flex flex-wrap justify-between items-center gap-2 pb-2 shrink-0">
                         <h2 className="text-lg font-bold text-[#455230] dark:text-[#EAF5EC] tracking-tight">
                             {t.questionNumber(currentQuestionIndex + 1)}
@@ -785,7 +785,7 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                                 onClick={() => handleToggleDoubt(currentQuestionIndex)}
                                 className={`flex items-center gap-1.5 cursor-pointer select-none px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold transition-colors ${
                                     doubtAnswers[currentQuestionIndex]
-                                        ? 'bg-amber-300/95 text-[#092328] shadow-xs'
+                                        ? 'bg-amber-300/95 text-[#092328] shadow-sm'
                                         : 'bg-[#E5E7D3]/85 dark:bg-[#092328]/55 text-[#455230] dark:text-[#8BBB92] hover:bg-amber-100 dark:hover:bg-amber-900/40'
                                 }`}
                             >
@@ -996,7 +996,7 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                         ) : (
                             <div className="relative">
                                 <textarea
-                                    className={`w-full h-64 p-6 text-base leading-relaxed border-0 rounded-[26px] bg-[#F4F4E6] dark:bg-[#12544F]/90 text-[#455230] dark:text-[#EAF5EC] shadow-[0_4px_20px_rgba(69,82,48,0.05)] focus:ring-2 focus:ring-[#637545]/45 dark:focus:ring-[#8BBB92]/50 outline-none resize-y transition-all placeholder-[#637545]/50 dark:placeholder-[#8BBB92]/45 ${
+                                    className={`w-full h-64 p-6 text-base leading-relaxed border-0 rounded-[26px] bg-[#F4F4E6] dark:bg-[#12544F] text-[#455230] dark:text-[#EAF5EC] shadow-[0_4px_20px_rgba(69,82,48,0.05)] focus:ring-2 focus:ring-[#637545]/45 dark:focus:ring-[#8BBB92]/50 outline-none resize-y transition-all placeholder-[#637545]/50 dark:placeholder-[#8BBB92]/45 ${
                                         isCurrentQuestionArabic ? 'text-right dir-rtl arabic-text' : ''
                                     }`}
                                     placeholder={
@@ -1099,7 +1099,7 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
             />
 
             {isLatexModalOpen && (
-                <div className="fixed inset-0 bg-[#092328]/55 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-fade-in">
+                <div className="fixed inset-0 bg-[#092328]/55 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fade-in">
                     <div className="bg-[#F4F4E6] dark:bg-[#12544F] rounded-[28px] shadow-[0_18px_48px_rgba(9,35,40,0.28)] max-w-md w-full p-7 space-y-5 view-stage-enter">
                         <div className="flex justify-between items-center">
                             <h3 className="text-lg font-bold text-[#455230] dark:text-[#EAF5EC] flex items-center gap-2">
@@ -1138,7 +1138,7 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
                             </button>
                             <button
                                 onClick={() => handleConfirmLatexExport(subjectInput)}
-                                className="px-5 py-2.5 bg-[#455230] hover:bg-[#637545] dark:bg-[#2A835F] dark:hover:bg-[#8BBB92] dark:hover:text-[#092328] text-[#EBEBD8] dark:text-[#EAF5EC] rounded-full text-xs sm:text-sm font-bold transition-colors shadow-xs flex items-center gap-1.5 cursor-pointer"
+                                className="px-5 py-2.5 bg-[#455230] hover:bg-[#637545] dark:bg-[#2A835F] dark:hover:bg-[#8BBB92] dark:hover:text-[#092328] text-[#EBEBD8] dark:text-[#EAF5EC] rounded-full text-xs sm:text-sm font-bold transition-colors shadow-sm flex items-center gap-1.5 cursor-pointer"
                             >
                                 <Check className="w-4 h-4" />
                                 {t.latexConfirmButton}
@@ -1149,15 +1149,15 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, mode, time, 
             )}
 
             {isPaused && (
-                <div className="fixed inset-0 bg-[#092328]/88 backdrop-blur-sm z-50 flex items-center justify-center flex-col animate-fade-in text-[#EAF5EC] p-6 text-center">
-                    <div className="p-5 bg-[#12544F] rounded-full mb-6 shadow-2xl">
-                        <Pause className="w-12 h-12 text-[#8BBB92]" />
+                <div className="fixed inset-0 bg-[#455230]/75 dark:bg-[#12544F]/80 backdrop-blur-md z-50 flex items-center justify-center flex-col animate-fade-in text-[#EBEBD8] dark:text-[#EAF5EC] p-6 text-center">
+                    <div className="p-5 bg-[#637545]/85 dark:bg-[#2A835F]/85 rounded-full mb-6 shadow-2xl">
+                        <Pause className="w-12 h-12 text-[#EBEBD8] dark:text-[#EAF5EC]" />
                     </div>
                     <h2 className="text-3xl font-bold mb-2">{t.examPausedTitle}</h2>
-                    <p className="text-[#8BBB92] max-w-md mb-8 text-sm">{t.examPausedDesc}</p>
+                    <p className="text-[#EBEBD8]/85 dark:text-[#EAF5EC]/85 max-w-md mb-8 text-sm">{t.examPausedDesc}</p>
                     <button
                         onClick={() => setIsPaused(false)}
-                        className="px-8 py-3.5 bg-[#2A835F] hover:bg-[#8BBB92] hover:text-[#092328] text-[#EAF5EC] rounded-full font-bold text-base transition-all shadow-xl flex items-center gap-2 cursor-pointer"
+                        className="px-8 py-3.5 bg-[#EBEBD8] hover:bg-[#F4F4E6] text-[#455230] dark:bg-[#8BBB92] dark:hover:bg-[#EAF5EC] dark:text-[#092328] rounded-full font-bold text-base transition-all shadow-xl flex items-center gap-2 cursor-pointer"
                     >
                         <Play className="w-5 h-5 fill-current" />
                         <span>{t.examResumeAction}</span>

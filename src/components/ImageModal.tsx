@@ -63,7 +63,7 @@ const ImageModal: React.FC<ImageModalProps> = ({ isOpen, onClose, children }) =>
     
     return (
         <div 
-            className="fixed inset-0 bg-[#092328]/70 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-fade-in"
+            className="fixed inset-0 bg-[#092328]/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fade-in"
             onClick={onClose}
             aria-modal="true"
             role="dialog"

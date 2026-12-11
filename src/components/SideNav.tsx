@@ -31,7 +31,7 @@ const SideNav: React.FC<SideNavProps> = ({ isOpen, onClose, questionCount, navSt
     return (
         <>
             <div
-                className={`fixed inset-0 bg-[#092328]/40 backdrop-blur-xs z-30 transition-opacity duration-300 ease-out ${isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+                className={`fixed inset-0 bg-[#092328]/40 backdrop-blur-sm z-30 transition-opacity duration-300 ease-out ${isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
                 onClick={onClose}
             ></div>
             <div

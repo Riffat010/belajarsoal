@@ -559,7 +559,7 @@ const StartScreen: React.FC<StartScreenProps> = ({ onStart, onViewArchiveResult 
                         className="flex-1 flex flex-col max-w-4xl w-full dashboard-panel-enter"
                         aria-label="Input JSON Soal"
                     >
-                        <div className="relative overflow-hidden rounded-[32px] bg-[#F4F4E6]/92 dark:bg-[#12544F]/90 shadow-[0_10px_36px_rgba(69,82,48,0.07)] dark:shadow-[0_12px_38px_rgba(0,0,0,0.28)] p-6 sm:p-9 flex flex-col gap-6">
+                        <div className="relative overflow-hidden rounded-[32px] bg-[#F4F4E6] dark:bg-[#12544F] shadow-[0_10px_36px_rgba(69,82,48,0.07)] dark:shadow-[0_12px_38px_rgba(0,0,0,0.28)] p-6 sm:p-9 flex flex-col gap-6">
                             <div
                                 aria-hidden="true"
                                 className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2"
@@ -583,19 +583,19 @@ const StartScreen: React.FC<StartScreenProps> = ({ onStart, onViewArchiveResult 
                                     onClick={() => setUseDesmos((prev) => !prev)}
                                     className={`inline-flex items-center gap-3 px-4 py-2 rounded-full text-sm font-bold transition-all cursor-pointer disabled:opacity-50 ${
                                         useDesmos
-                                            ? 'bg-[#637545] text-[#EBEBD8] dark:bg-[#2A835F] dark:text-[#EAF5EC] shadow-xs'
+                                            ? 'bg-[#637545] text-[#EBEBD8] dark:bg-[#2A835F] dark:text-[#EAF5EC] shadow-sm'
                                             : 'bg-[#E5E7D3] text-[#455230] hover:bg-[#D8DEC2] dark:bg-[#092328]/65 dark:text-[#8BBB92] dark:hover:bg-[#092328]'
                                     }`}
                                 >
                                     <span>Desmos</span>
                                     <span
-                                        className={`w-8 h-4.5 rounded-full p-0.5 flex items-center transition-colors ${
+                                        className={`w-8 h-5 rounded-full p-0.5 flex items-center transition-colors ${
                                             useDesmos
                                                 ? 'bg-[#EBEBD8]/30 justify-end'
                                                 : 'bg-[#9BA685]/45 dark:bg-[#12544F] justify-start'
                                         }`}
                                     >
-                                        <span className="w-3.5 h-3.5 rounded-full bg-current shadow-xs" />
+                                        <span className="w-3.5 h-3.5 rounded-full bg-current shadow-sm" />
                                     </span>
                                 </button>
                             </div>
@@ -862,7 +862,7 @@ const StartScreen: React.FC<StartScreenProps> = ({ onStart, onViewArchiveResult 
                                                     onClick={() => handleRetakeArchive(item)}
                                                     title="Kerjakan Ulang"
                                                     aria-label={`Kerjakan ulang ${item.subject}`}
-                                                    className="w-10 h-10 rounded-full bg-[#EBEBD8]/90 dark:bg-[#092328]/85 hover:bg-[#455230] hover:text-[#EBEBD8] dark:hover:bg-[#2A835F] dark:hover:text-[#EAF5EC] text-[#455230] dark:text-[#8BBB92] flex items-center justify-center shadow-xs transition-colors cursor-pointer"
+                                                    className="w-10 h-10 rounded-full bg-[#EBEBD8]/90 dark:bg-[#092328]/85 hover:bg-[#455230] hover:text-[#EBEBD8] dark:hover:bg-[#2A835F] dark:hover:text-[#EAF5EC] text-[#455230] dark:text-[#8BBB92] flex items-center justify-center shadow-sm transition-colors cursor-pointer"
                                                 >
                                                     <Play className="w-4 h-4 fill-current" />
                                                 </button>
@@ -871,7 +871,7 @@ const StartScreen: React.FC<StartScreenProps> = ({ onStart, onViewArchiveResult 
                                                     onClick={() => onViewArchiveResult(item)}
                                                     title="Lihat Hasil"
                                                     aria-label={`Lihat hasil ${item.subject}`}
-                                                    className="w-10 h-10 rounded-full bg-[#EBEBD8]/90 dark:bg-[#092328]/85 hover:bg-[#637545] hover:text-[#EBEBD8] dark:hover:bg-[#8BBB92] dark:hover:text-[#092328] text-[#455230] dark:text-[#8BBB92] flex items-center justify-center shadow-xs transition-colors cursor-pointer"
+                                                    className="w-10 h-10 rounded-full bg-[#EBEBD8]/90 dark:bg-[#092328]/85 hover:bg-[#637545] hover:text-[#EBEBD8] dark:hover:bg-[#8BBB92] dark:hover:text-[#092328] text-[#455230] dark:text-[#8BBB92] flex items-center justify-center shadow-sm transition-colors cursor-pointer"
                                                 >
                                                     <BarChart3 className="w-4 h-4" />
                                                 </button>
@@ -886,7 +886,7 @@ const StartScreen: React.FC<StartScreenProps> = ({ onStart, onViewArchiveResult 
                                                     }
                                                     title="Hapus"
                                                     aria-label={`Hapus ${item.subject}`}
-                                                    className="w-10 h-10 rounded-full bg-[#EBEBD8]/90 dark:bg-[#092328]/85 hover:bg-rose-600 hover:text-white dark:hover:bg-rose-500 text-[#455230] dark:text-[#8BBB92] flex items-center justify-center shadow-xs transition-colors cursor-pointer"
+                                                    className="w-10 h-10 rounded-full bg-[#EBEBD8]/90 dark:bg-[#092328]/85 hover:bg-rose-600 hover:text-white dark:hover:bg-rose-500 text-[#455230] dark:text-[#8BBB92] flex items-center justify-center shadow-sm transition-colors cursor-pointer"
                                                 >
                                                     <Trash2 className="w-4 h-4" />
                                                 </button>
