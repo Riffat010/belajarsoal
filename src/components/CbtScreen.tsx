@@ -13,7 +13,15 @@ import CanvasAnswer from './CanvasAnswer';
 import LatexTableRenderer from './LatexTableRenderer';
 import { exportQuestionsToLatexZip, compileTikzToPngDataUrl, extractEmbeddedTikz, hasTikzEnvironment } from '../services/latexExportService';
 import { svgToPngBase64 } from '../services/geminiService';
-import { createArchiveId, getExamArchives, pickNextColorIndex, saveExamArchive } from '../services/archiveService';
+import {
+    createArchiveId,
+    generateExamMemoryCode,
+    getExamArchives,
+    pickNextColorIndex,
+    saveExamArchive,
+    saveActiveCbtSession,
+    clearActiveCbtSession,
+} from '../services/archiveService';
 import { buildExamJsonString, copyTextToClipboard } from '../utils/examJsonUtils';
 import {
     Play,
@@ -51,13 +59,23 @@ interface CbtScreenProps {
     questions: Question[];
     onFinish: (answers: (string | null)[], timers: number[]) => void;
     onExit?: () => void;
+    onDesmosOpenChange?: (isOpen: boolean) => void;
     mode: 'freestyle';
     time: number;
     userData: UserData | null;
     startData?: Partial<StartData> | null;
 }
 
-const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, onExit, mode, time, userData, startData }) => {
+const CbtScreen: React.FC<CbtScreenProps> = ({
+    questions,
+    onFinish,
+    onExit,
+    onDesmosOpenChange,
+    mode,
+    time,
+    userData,
+    startData,
+}) => {
     const { language, t } = useLanguage();
     const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
     const [userAnswers, setUserAnswers] = useState<(string | null)[]>([]);
@@ -121,9 +139,23 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, onExit, mode
         setActiveHighlightTool((prev) => (prev === tool ? null : tool));
     };
 
-    const [isDesmosOpen, setIsDesmosOpen] = useState(false);
+    const [isDesmosOpen, setIsDesmosOpen] = useState<boolean>(
+        () => Boolean(startData?.useDesmos && startData?.initialShowDesmos)
+    );
     const desmosRef = useRef<HTMLDivElement>(null);
     const calculatorInst = useRef<any>(null);
+
+    useEffect(() => {
+        if (startData?.useDesmos && typeof startData?.initialShowDesmos === 'boolean') {
+            setIsDesmosOpen(startData.initialShowDesmos);
+        } else if (!startData?.useDesmos) {
+            setIsDesmosOpen(false);
+        }
+    }, [startData?.useDesmos, startData?.initialShowDesmos]);
+
+    useEffect(() => {
+        onDesmosOpenChange?.(Boolean(startData?.useDesmos && isDesmosOpen));
+    }, [isDesmosOpen, startData?.useDesmos, onDesmosOpenChange]);
 
     useEffect(() => {
         if (isDesmosOpen && desmosRef.current && window.Desmos && !calculatorInst.current) {
@@ -327,6 +359,58 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, onExit, mode
         setTotalTime(restoredTime);
     }, [questions, time, startData?.archiveId, startData?.initialDraft]);
 
+    // Persist live CBT session in Chrome localStorage so reloading the exam subweb URL restores it
+    const totalTimeRef = useRef<number>(totalTime);
+    totalTimeRef.current = totalTime;
+
+    useEffect(() => {
+        if (!questions || questions.length === 0 || userAnswers.length !== questions.length) return;
+        const resolvedSubject =
+            (typeof startData?.detectedSubjectName === 'string' && startData.detectedSubjectName.trim()) ||
+            'Soal Latihan';
+        const resolvedDuration = startData?.customTime || (time > 0 ? Math.round(time / 60) : 60);
+        const archiveId = startData?.archiveId || 'active';
+        const memCode =
+            startData?.memCode ||
+            generateExamMemoryCode(questions, resolvedSubject, resolvedDuration, archiveId);
+
+        saveActiveCbtSession({
+            userData: userData || { name: 'Siswa', level: 'SMA / SMK / MA' },
+            mode: 'freestyle',
+            customTime: resolvedDuration,
+            useDesmos: Boolean(startData?.useDesmos),
+            initialShowDesmos: Boolean(startData?.useDesmos && isDesmosOpen),
+            language,
+            detectedSubjectName: resolvedSubject,
+            importedQuestions: questions,
+            archiveId: startData?.archiveId,
+            memCode,
+            initialDraft: {
+                answers: [...userAnswers],
+                timers: [...timeSpent],
+                remainingSeconds: totalTimeRef.current > 0 ? totalTimeRef.current : time,
+                currentQuestionIndex,
+                doubtAnswers: { ...doubtAnswers },
+                eliminatedChoices: { ...eliminatedChoices },
+                questionHighlights: { ...questionHighlights },
+                updatedAt: Date.now(),
+            },
+        });
+    }, [
+        questions,
+        userAnswers,
+        timeSpent,
+        currentQuestionIndex,
+        doubtAnswers,
+        eliminatedChoices,
+        questionHighlights,
+        isDesmosOpen,
+        startData,
+        time,
+        userData,
+        language,
+    ]);
+
     const handleConfirmExit = useCallback(() => {
         const archiveId = startData?.archiveId || createArchiveId();
         const existingArchives = getExamArchives();
@@ -342,6 +426,11 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, onExit, mode
             startData?.customTime ||
             existingItem?.durationMinutes ||
             (time > 0 ? Math.round(time / 60) : 60);
+
+        const resolvedMemCode =
+            existingItem?.memCode ||
+            startData?.memCode ||
+            generateExamMemoryCode(questions, resolvedSubject, resolvedDurationMinutes, archiveId);
 
         const hasAnyAnswer = userAnswers.some(
             (ans) => ans !== null && ans !== undefined && String(ans).trim() !== ''
@@ -365,11 +454,13 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, onExit, mode
             if (wasAlreadyGraded) {
                 saveExamArchive({
                     ...existingItem,
+                    memCode: resolvedMemCode,
                     draftState: existingItem.draftState || hasAnyAnswer ? draftState : undefined,
                 });
             } else {
                 saveExamArchive({
                     ...existingItem,
+                    memCode: resolvedMemCode,
                     subject: resolvedSubject,
                     finalScore: null,
                     answers: [...userAnswers],
@@ -381,6 +472,7 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, onExit, mode
         } else {
             saveExamArchive({
                 id: archiveId,
+                memCode: resolvedMemCode,
                 subject: resolvedSubject,
                 finalScore: null,
                 questions,
@@ -396,6 +488,7 @@ const CbtScreen: React.FC<CbtScreenProps> = ({ questions, onFinish, onExit, mode
             });
         }
 
+        clearActiveCbtSession();
         setIsExitConfirmModalOpen(false);
         setIsSidenavOpen(false);
         onExit?.();

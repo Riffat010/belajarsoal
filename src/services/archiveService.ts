@@ -1,7 +1,20 @@
-import { ExamArchiveItem } from '../types';
+import { ExamArchiveItem, Question, StartData } from '../types';
 
 const ARCHIVE_STORAGE_KEY = 'belajarsoal_exam_archives_v1';
+const ACTIVE_SESSION_STORAGE_KEY = 'belajarsoal_active_session_v1';
 export const ARCHIVE_EVENT = 'belajarsoal:archive-updated';
+
+export type DashboardTab = 'arsip' | 'buku' | 'input';
+
+export type ParsedSubwebRoute =
+    | { kind: 'dashboard'; tab: DashboardTab }
+    | {
+          kind: 'cbt' | 'results';
+          subjectSlug: string;
+          durationMinutes: number;
+          memCode: string;
+          showDesmos: boolean;
+      };
 
 export interface ArchiveCardPalette {
     gradientBottom: string;
@@ -69,6 +82,120 @@ export const createArchiveId = (): string => {
     return `arsip_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
 };
 
+export const generateExamMemoryCode = (
+    questions: Question[],
+    subject: string,
+    durationMinutes: number,
+    idSeed?: string
+): string => {
+    const fingerprint = JSON.stringify({
+        idSeed: idSeed || '',
+        subject: (subject || '').trim(),
+        durationMinutes: durationMinutes || 60,
+        count: questions.length,
+        items: questions.map((q) => ({
+            id: q.id,
+            type: q.type,
+            q: (q.question || '').slice(0, 120),
+            c: (q.choices || []).length,
+        })),
+    });
+
+    const seeds = [0x811c9dc5, 0x9e3779b1, 0x85ebca6b, 0xc2b2ae35];
+    const hashes = seeds.map((initSeed, passIdx) => {
+        let h = initSeed >>> 0;
+        for (let i = 0; i < fingerprint.length; i++) {
+            h ^= fingerprint.charCodeAt(i) + passIdx * 31;
+            h = Math.imul(h, 0x01000193) >>> 0;
+        }
+        h ^= h >>> 16;
+        h = Math.imul(h, 0x85ebca6b) >>> 0;
+        h ^= h >>> 13;
+        return h.toString(16).padStart(8, '0');
+    });
+
+    return hashes.join('');
+};
+
+export const slugifySubjectForUrl = (subject: string): string => {
+    const cleaned = (subject || 'Soal Latihan')
+        .trim()
+        .replace(/[\/?#:%\\]+/g, ' ')
+        .replace(/\s+/g, '-')
+        .replace(/-+/g, '-')
+        .replace(/^-|-$/g, '');
+    return cleaned || 'Soal-Latihan';
+};
+
+export const buildDashboardPath = (tab: DashboardTab): string => {
+    switch (tab) {
+        case 'buku':
+            return '/areabuku';
+        case 'input':
+            return '/input';
+        case 'arsip':
+        default:
+            return '/arsip';
+    }
+};
+
+export const buildExamSubwebUrl = (opts: {
+    subject: string;
+    durationMinutes: number;
+    memCode: string;
+    showDesmos?: boolean;
+    isResult?: boolean;
+}): string => {
+    const slug = encodeURIComponent(slugifySubjectForUrl(opts.subject));
+    const mins = Math.max(1, Math.round(opts.durationMinutes || 60));
+    const basePath = `/${slug}-${mins}:${opts.memCode}`;
+
+    if (opts.isResult) {
+        return opts.showDesmos ? `${basePath}?result&showDesmos=true` : `${basePath}?result`;
+    }
+    return opts.showDesmos ? `${basePath}?showDesmos=true` : basePath;
+};
+
+export const parseSubwebRoute = (pathname: string, search: string): ParsedSubwebRoute => {
+    const normalizedPath = (pathname || '/').replace(/\/+$/, '') || '/';
+    const lowerPath = normalizedPath.toLowerCase();
+
+    if (lowerPath === '/areabuku') {
+        return { kind: 'dashboard', tab: 'buku' };
+    }
+    if (lowerPath === '/input') {
+        return { kind: 'dashboard', tab: 'input' };
+    }
+    if (lowerPath === '/arsip' || lowerPath === '/') {
+        return { kind: 'dashboard', tab: 'arsip' };
+    }
+
+    if (!lowerPath.startsWith('/assets/') && !lowerPath.startsWith('/api/')) {
+        let decodedPath = normalizedPath;
+        try {
+            decodedPath = decodeURIComponent(normalizedPath);
+        } catch {
+            decodedPath = normalizedPath;
+        }
+
+        const match = decodedPath.match(/^\/(.+)-(\d+):([a-f0-9]{16,64})$/i);
+        if (match) {
+            const params = new URLSearchParams(search || '');
+            const isResult = params.has('result');
+            const showDesmos = params.get('showDesmos') === 'true';
+            return {
+                kind: isResult ? 'results' : 'cbt',
+                subjectSlug: match[1],
+                durationMinutes: Number(match[2]) || 60,
+                memCode: match[3].toLowerCase(),
+                showDesmos,
+            };
+        }
+    }
+
+    return { kind: 'dashboard', tab: 'arsip' };
+};
+
 export const getExamArchives = (): ExamArchiveItem[] => {
     if (typeof window === 'undefined') return [];
     try {
@@ -76,15 +203,72 @@ export const getExamArchives = (): ExamArchiveItem[] => {
         if (!raw) return [];
         const parsed = JSON.parse(raw);
         if (!Array.isArray(parsed)) return [];
-        return parsed.filter(
-            (item): item is ExamArchiveItem =>
-                !!item &&
-                typeof item === 'object' &&
-                typeof item.id === 'string' &&
-                Array.isArray(item.questions)
-        );
+        return parsed
+            .filter(
+                (item): item is ExamArchiveItem =>
+                    !!item &&
+                    typeof item === 'object' &&
+                    typeof item.id === 'string' &&
+                    Array.isArray(item.questions)
+            )
+            .map((item) => ({
+                ...item,
+                memCode:
+                    item.memCode ||
+                    generateExamMemoryCode(
+                        item.questions,
+                        item.subject || 'Soal Latihan',
+                        item.durationMinutes || 60,
+                        item.id
+                    ),
+            }));
     } catch {
         return [];
+    }
+};
+
+export const findArchiveByMemCode = (memCode: string): ExamArchiveItem | null => {
+    if (!memCode) return null;
+    const normalized = memCode.toLowerCase();
+    const archives = getExamArchives();
+    return archives.find((item) => (item.memCode || '').toLowerCase() === normalized) || null;
+};
+
+export const saveActiveCbtSession = (session: StartData & { memCode: string }): void => {
+    if (typeof window === 'undefined') return;
+    try {
+        window.localStorage.setItem(ACTIVE_SESSION_STORAGE_KEY, JSON.stringify(session));
+    } catch {
+        // Ignore quota errors on transient session cache
+    }
+};
+
+export const getActiveCbtSession = (): (StartData & { memCode: string }) | null => {
+    if (typeof window === 'undefined') return null;
+    try {
+        const raw = window.localStorage.getItem(ACTIVE_SESSION_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (
+            !parsed ||
+            typeof parsed !== 'object' ||
+            typeof parsed.memCode !== 'string' ||
+            !Array.isArray(parsed.importedQuestions)
+        ) {
+            return null;
+        }
+        return parsed;
+    } catch {
+        return null;
+    }
+};
+
+export const clearActiveCbtSession = (): void => {
+    if (typeof window === 'undefined') return;
+    try {
+        window.localStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
+    } catch {
+        // Ignore
     }
 };
 

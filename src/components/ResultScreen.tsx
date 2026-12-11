@@ -7,6 +7,7 @@ import { compileTikzToPngDataUrl, extractEmbeddedTikz, hasTikzEnvironment } from
 import { buildExamJsonString, copyTextToClipboard } from '../utils/examJsonUtils';
 import {
     createArchiveId,
+    generateExamMemoryCode,
     getExamArchives,
     pickNextColorIndex,
     saveExamArchive,
@@ -46,6 +47,7 @@ interface ResultScreenProps {
     durationMinutes?: number;
     useDesmos?: boolean;
     archiveId?: string;
+    memCode?: string;
     savedArchive?: ExamArchiveItem | null;
 }
 
@@ -59,6 +61,7 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
     durationMinutes = 60,
     useDesmos = false,
     archiveId,
+    memCode,
     savedArchive = null,
 }) => {
     const { language, t } = useLanguage();
@@ -327,8 +330,18 @@ const ResultScreen: React.FC<ResultScreenProps> = ({
 
         const existing = getExamArchives();
         const existingItem = existing.find((x) => x.id === resolvedArchiveIdRef.current);
+        const resolvedMemCode =
+            existingItem?.memCode ||
+            memCode ||
+            generateExamMemoryCode(
+                questions,
+                resolvedSubject,
+                durationMinutes,
+                resolvedArchiveIdRef.current
+            );
         saveExamArchive({
             id: resolvedArchiveIdRef.current,
+            memCode: resolvedMemCode,
             subject: resolvedSubject,
             finalScore,
             questions,

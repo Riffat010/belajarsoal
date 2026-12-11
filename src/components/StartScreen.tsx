@@ -13,6 +13,7 @@ import {
     deleteExamArchive,
     ARCHIVE_EVENT,
     ARCHIVE_CARD_PALETTES,
+    DashboardTab,
 } from '../services/archiveService';
 import {
     getAllBooks,
@@ -41,9 +42,11 @@ import ConfirmationModal from './ConfirmationModal';
 interface StartScreenProps {
     onStart: (data: StartData) => void;
     onViewArchiveResult: (archive: ExamArchiveItem) => void;
+    activeView?: DashboardTab;
+    onViewChange?: (view: DashboardTab) => void;
 }
 
-type DashboardView = 'input' | 'buku' | 'arsip';
+type DashboardView = DashboardTab;
 
 const compileMarkdownSafely = (markdown: string): string => {
     const mathBlocks: string[] = [];
@@ -92,8 +95,18 @@ type PendingDeleteTarget =
     | { kind: 'book'; id: string; label: string }
     | null;
 
-const StartScreen: React.FC<StartScreenProps> = ({ onStart, onViewArchiveResult }) => {
-    const [activeView, setActiveView] = useState<DashboardView>('arsip');
+const StartScreen: React.FC<StartScreenProps> = ({
+    onStart,
+    onViewArchiveResult,
+    activeView: controlledView,
+    onViewChange,
+}) => {
+    const [internalView, setInternalView] = useState<DashboardView>(controlledView ?? 'arsip');
+    const activeView = controlledView ?? internalView;
+    const setActiveView = (nextView: DashboardView) => {
+        setInternalView(nextView);
+        onViewChange?.(nextView);
+    };
     const [pendingDelete, setPendingDelete] = useState<PendingDeleteTarget>(null);
 
     const [isDark, setIsDark] = useState<boolean>(() =>
@@ -478,6 +491,7 @@ const StartScreen: React.FC<StartScreenProps> = ({ onStart, onViewArchiveResult 
             detectedSubjectName: archive.subject,
             importedQuestions: archive.questions,
             archiveId: archive.id,
+            memCode: archive.memCode,
             initialDraft: archive.draftState || fallbackDraft,
         });
     };

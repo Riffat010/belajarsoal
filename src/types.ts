@@ -62,6 +62,7 @@ export interface CbtDraftState {
 
 export interface ExamArchiveItem {
     id: string;
+    memCode?: string;
     subject: string;
     finalScore: number | null;
     questions: Question[];
@@ -81,10 +82,12 @@ export interface StartData {
     mode: 'freestyle';
     customTime?: number;
     useDesmos?: boolean;
+    initialShowDesmos?: boolean;
     language?: 'id' | 'en';
     detectedSubjectName?: string;
     importedQuestions?: Question[];
     archiveId?: string;
+    memCode?: string;
     initialDraft?: CbtDraftState | null;
 }
 
