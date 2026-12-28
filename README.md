@@ -173,3 +173,9 @@ INPUT DATA :
    ```
 
 > **Catatan Deployment Vercel**: Atur `GEMINI_API_KEY` (dan opsional `GEMINI_API_KEY2`) pada *Environment Variables* proyek Vercel. Pada lingkungan *serverless* yang tidak memiliki `pdflatex` lokal, kompilasi TikZ dan ekspor PDF LaTeX otomatis beralih ke layanan *cloud LaTeX*.
+
+---
+
+## Lisensi
+
+Proyek ini dirilis di bawah **Lisensi MIT**. Lihat file [`LICENSE`](./LICENSE) untuk informasi selengkapnya.
