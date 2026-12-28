@@ -1,7 +1,0 @@
-{
-  "name": "IELTS AI Writing Grader",
-  "description": "An AI-powered simulation app for the IELTS Academic Writing test. It generates unique questions, verifies student identity, and provides an estimated band score with detailed feedback using the Gemini API.",
-  "requestFramePermissions": [
-    "camera"
-  ]
-}

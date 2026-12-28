@@ -1,9 +1,7 @@
 {
   "name": "BelajarSoal",
-  "description": "An AI-powered learning application. It offers a simulated IELTS Academic Writing test and a flexible 'Freestyle' mode where users can upload their own syllabus to generate custom quizzes with configurable timers.",
-  "requestFramePermissions": [
-    "camera"
-  ],
+  "description": "Platform latihan soal CBT interaktif berbasis input JSON dengan subweb khusus (/input, /areabuku, /arsip, dan URL ujian berbasis memori lokal), Area Buku (PDF & Markdown), Arsip BelajarSoal dengan fitur lanjutkan pengerjaan, stabilo, eliminasi opsi, kanvas coret/upload jawaban esai, kalkulator Desmos, dukungan MathJax/TikZ/tabel LaTeX, ekspor PDF LaTeX, serta koreksi otomatis jawaban esai dan tulisan tangan melalui API Gemini di sisi server.",
+  "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
   ]

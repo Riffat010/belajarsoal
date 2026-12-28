@@ -4,123 +4,12 @@ import fs from 'fs';
 import { exec } from 'child_process';
 import { promisify } from 'util';
 import cors from 'cors';
-import crypto from 'crypto';
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 
 const execAsync = promisify(exec);
 const app = express();
 app.use(cors());
 app.use(express.json({ limit: '50mb' })); // For base64 images
-
-// Expected SHA-256 hash of secret string:
-// "sdalimamislamicschoollimuspratamasmpitalfityanboardingschoolbogorsmaalwildanislamicschool14bumimutiara"
-const EXPECTED_SECRET_HASH = "34b1efb7a5fd6c65009e10b3abaaceff8e725b3d21e3cce81382a7b750ca2160";
-const SERVER_HMAC_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
-
-// Create cryptographic HMAC session token (valid for exactly 3 minutes = 180,000 ms)
-function createSessionToken(durationMs: number = 3 * 60 * 1000) {
-    const issuedAt = Date.now();
-    const expiresAt = issuedAt + durationMs;
-    const payload = {
-        sub: 'exam_access',
-        nonce: crypto.randomBytes(12).toString('hex'),
-        issuedAt,
-        expiresAt
-    };
-    const payloadEncoded = Buffer.from(JSON.stringify(payload)).toString('base64url');
-    const signature = crypto.createHmac('sha256', SERVER_HMAC_SECRET).update(payloadEncoded).digest('base64url');
-    const token = `${payloadEncoded}.${signature}`;
-    return {
-        token,
-        expiresAt,
-        expiresInSeconds: Math.floor(durationMs / 1000)
-    };
-}
-
-// Verify cryptographic HMAC session token
-function verifySessionToken(token: string): { valid: boolean; payload?: any; reason?: string } {
-    if (!token || typeof token !== 'string') {
-        return { valid: false, reason: 'Token tidak disediakan' };
-    }
-    const parts = token.split('.');
-    if (parts.length !== 2) {
-        return { valid: false, reason: 'Format token tidak valid' };
-    }
-    const [payloadEncoded, signature] = parts;
-    const expectedSig = crypto.createHmac('sha256', SERVER_HMAC_SECRET).update(payloadEncoded).digest('base64url');
-
-    try {
-        const sigBuf = Buffer.from(signature);
-        const expBuf = Buffer.from(expectedSig);
-        if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
-            return { valid: false, reason: 'Tanda tangan token tidak valid (terdeteksi manipulasi/hacker)' };
-        }
-    } catch {
-        return { valid: false, reason: 'Verifikasi tanda tangan gagal' };
-    }
-
-    try {
-        const payload = JSON.parse(Buffer.from(payloadEncoded, 'base64url').toString('utf8'));
-        if (Date.now() > payload.expiresAt) {
-            return { valid: false, reason: 'Sesi telah kedaluwarsa (masa berlaku 3 menit habis)' };
-        }
-        return { valid: true, payload };
-    } catch {
-        return { valid: false, reason: 'Payload token korup' };
-    }
-}
-
-// Endpoint: Verifikasi scan barcode & buat token sesi 3 menit
-app.post('/api/security/verify-barcode', (req, res) => {
-    try {
-        const { barcodeText, clientHash } = req.body || {};
-        let computedHash = clientHash;
-
-        if (barcodeText) {
-            computedHash = crypto.createHash('sha256').update(String(barcodeText).trim()).digest('hex');
-        }
-
-        if (!computedHash || computedHash.toLowerCase() !== EXPECTED_SECRET_HASH.toLowerCase()) {
-            return res.status(401).json({
-                success: false,
-                error: 'Sandi barcode tidak cocok dengan sandi rahasia yang sah. Akses ditolak.'
-            });
-        }
-
-        // Buat session token 3 menit
-        const session = createSessionToken(3 * 60 * 1000);
-        return res.json({
-            success: true,
-            token: session.token,
-            expiresAt: session.expiresAt,
-            expiresInSeconds: session.expiresInSeconds,
-            message: 'Verifikasi berhasil! Sesi aktif selama 3 menit.'
-        });
-    } catch (e: any) {
-        console.error('Barcode verification error:', e);
-        return res.status(500).json({ success: false, error: e?.message || 'Error verifikasi barcode' });
-    }
-});
-
-// Endpoint: Cek sisa masa berlaku sesi
-app.get('/api/security/session-status', (req, res) => {
-    const rawHeader = req.headers.authorization || req.headers['x-security-token'];
-    const token = typeof rawHeader === 'string' ? rawHeader.replace(/^Bearer\s+/i, '').trim() : '';
-    const verification = verifySessionToken(token);
-    if (verification.valid) {
-        const remainingSeconds = Math.max(0, Math.floor((verification.payload.expiresAt - Date.now()) / 1000));
-        return res.json({
-            valid: true,
-            remainingSeconds,
-            expiresAt: verification.payload.expiresAt
-        });
-    }
-    return res.json({
-        valid: false,
-        reason: verification.reason,
-        remainingSeconds: 0
-    });
-});
 
 const getGeminiKeys = (): string[] => {
     const candidates = [

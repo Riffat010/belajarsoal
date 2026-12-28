@@ -10,7 +10,6 @@ import {
     findMatchingEnvEnd,
     sanitizeUnicodeForLatex,
 } from '../utils/mathUtils';
-import { getActiveSessionToken } from './securityService';
 
 function escapeLatexText(text: string): string {
     if (!text) return '';
@@ -711,7 +710,6 @@ ${TIKZ_LIBRARIES_LINE}
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'x-security-token': getActiveSessionToken() || '',
             },
             body: JSON.stringify({
                 latexCode,
